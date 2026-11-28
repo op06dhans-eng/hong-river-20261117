@@ -23,7 +23,7 @@ export const DEFAULTS = {
   cavFront: 0.5,             // 騎兵在正面（攻守營壘）的戰力
 };
 
-export const VERSION = 1;
+export const VERSION = 2;
 export const ROUTE = { main: '大道', path: '小路' };
 const other = s => (s === 'red' ? 'blue' : 'red');
 const otherRoute = r => (r === 'main' ? 'path' : 'main');
@@ -66,7 +66,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
   const g = lean ? prev : structuredClone(prev);
   if (g.status !== 'playing') return g;
   const cfg = g.cfg, lines = [];
-  const say = lean ? () => { } : (t, vis = 'all') => lines.push({ t, vis });
+  const say = lean ? () => { } : (t, vis = 'all', m = null) => lines.push({ t, vis, m });
   const O = { red: sanitize(g.red, ordersIn?.red, cfg), blue: sanitize(g.blue, ordersIn?.blue, cfg) };
   const M = { red: multOf(cfg, g.red.hunger), blue: multOf(cfg, g.blue.hunger) };
   const ev = { raid: { red: null, blue: null }, front: null };
@@ -82,21 +82,21 @@ export function resolveTurn(prev, ordersIn, lean = false) {
   }
   for (const s of ['red', 'blue']) {
     const e = other(s), r = ev.raid[s];
-    if (r.idle > 0) say(`${sideName(s)}埋伏在${ROUTE[otherRoute(r.route)]}的奇兵沒等到糧隊，撲空。`, s);
+    if (r.idle > 0) say(`${sideName(s)}埋伏在${ROUTE[otherRoute(r.route)]}的奇兵沒等到糧隊，撲空。`, s, { k: 'miss', by: s, route: otherRoute(r.route) });
     if (r.out === 'none') continue;
     const who = `${sideName(s)}奇兵（${[r.units.cav ? `騎兵 ${r.units.cav}` : '', r.units.inf ? `步卒 ${r.units.inf}` : ''].filter(Boolean).join('、')}，戰力 ${fmt(r.R)}）`;
     const where = `在${ROUTE[r.route]}截住${sideName(e)}糧隊（${r.G > 0 ? `護糧結車為陣，戰力 ${fmt(r.G)}` : '沒人護糧'}）`;
     if (r.out === 'cut') {
       delivery[e] = 0; g[e].cuts++; loot[s] += cfg.loot;
       const d = O[e], hadEscort = r.G > 0; if (d.escort.inf > 0) lose(e, 'inf', 1); else if (d.escort.cav > 0) lose(e, 'cav', 1);
-      say(`${who}${where}：截斷！這一旬的糧一車也沒運到${cfg.loot ? `，還被奪走 ${cfg.loot} 車` : ''}${hadEscort ? '；護糧部隊折損 1 個單位' : ''}。`);
+      say(`${who}${where}：截斷！這一旬的糧一車也沒運到${cfg.loot ? `，還被奪走 ${cfg.loot} 車` : ''}${hadEscort ? '；護糧部隊折損 1 個單位' : ''}。`, 'all', { k: 'raid', by: s, route: r.route, out: 'cut' });
       if (!g.firstCut) g.firstCut = { side: s, turn: g.turn }; else if (g.firstCut.turn === g.turn && g.firstCut.side !== s) g.firstCut.side = 'both';
     } else if (r.out === 'harass') {
       delivery[e] = Math.min(delivery[e], cfg.harass); g[e].harassed++;
-      say(`${who}${where}：襲擾。糧車被燒掉大半，只運到 ${cfg.harass} 車。`);
+      say(`${who}${where}：襲擾。糧車被燒掉大半，只運到 ${cfg.harass} 車。`, 'all', { k: 'raid', by: s, route: r.route, out: 'harass' });
     } else {
       if (r.units.inf > 0) lose(s, 'inf', 1); else lose(s, 'cav', 1);
-      say(`${who}${where}：被擊退，折損 1 個單位，糧隊平安通過。`);
+      say(`${who}${where}：被擊退，折損 1 個單位，糧隊平安通過。`, 'all', { k: 'raid', by: s, route: r.route, out: 'repel' });
     }
   }
 
@@ -108,26 +108,26 @@ export function resolveTurn(prev, ordersIn, lean = false) {
   if (st.red === 'attack' && st.blue === 'attack') {
     const hi = F.red >= F.blue ? 'red' : 'blue', lo = other(hi);
     const head = `【兩軍出壘野戰】紅軍戰力 ${fmt(F.red)} 對藍軍戰力 ${fmt(F.blue)}。`;
-    if (F[hi] > 0 && (F[lo] <= 0 || F[hi] >= F[lo] * cfg.fieldRout)) { breaker = hi; say(`${head}${sideName(hi)}擊潰對手，乘勝攻破敵壘。`); }
-    else if (F.red === F.blue) { frontLoss('red', 1); frontLoss('blue', 1); say(`${head}勢均力敵，雙方各折損 1 個單位，各自回壘。`); }
-    else { frontLoss(lo, 2); frontLoss(hi, 1); say(`${head}${sideName(hi)}小勝：${sideName(lo)}折損 2 個單位，${sideName(hi)}折損 1 個單位。`); }
+    if (F[hi] > 0 && (F[lo] <= 0 || F[hi] >= F[lo] * cfg.fieldRout)) { breaker = hi; say(`${head}${sideName(hi)}擊潰對手，乘勝攻破敵壘。`, 'all', { k: 'field', win: hi }); }
+    else if (F.red === F.blue) { frontLoss('red', 1); frontLoss('blue', 1); say(`${head}勢均力敵，雙方各折損 1 個單位，各自回壘。`, 'all', { k: 'field', win: null }); }
+    else { frontLoss(lo, 2); frontLoss(hi, 1); say(`${head}${sideName(hi)}小勝：${sideName(lo)}折損 2 個單位，${sideName(hi)}折損 1 個單位。`, 'all', { k: 'field', win: null }); }
     ev.front = { type: 'field', F };
   } else if (st.red === 'attack' || st.blue === 'attack') {
     const a = st.red === 'attack' ? 'red' : 'blue', d = other(a), D = F[d] * cfg.fort;
     const head = `【${sideName(a)}出擊攻壘】${sideName(a)}戰力 ${fmt(F[a])}，對${sideName(d)}守壘戰力 ${fmt(F[d])} ×${cfg.fort}＝${fmt(D)}。`;
-    if (F[a] > D) { breaker = a; say(`${head}營壘被攻破！`); }
-    else if (F[a] > D * cfg.hardFight) { frontLoss(a, 2); frontLoss(d, 1); say(`${head}攻不下來：${sideName(a)}折損 2 個單位，守軍折損 1 個單位。`); }
-    else { frontLoss(a, 2); say(`${head}強攻堅壘失利：${sideName(a)}折損 2 個單位，守軍無損。`); }
+    if (F[a] > D) { breaker = a; say(`${head}營壘被攻破！`, 'all', { k: 'assault', by: a, win: true }); }
+    else if (F[a] > D * cfg.hardFight) { frontLoss(a, 2); frontLoss(d, 1); say(`${head}攻不下來：${sideName(a)}折損 2 個單位，守軍折損 1 個單位。`, 'all', { k: 'assault', by: a, win: false }); }
+    else { frontLoss(a, 2); say(`${head}強攻堅壘失利：${sideName(a)}折損 2 個單位，守軍無損。`, 'all', { k: 'assault', by: a, win: false }); }
     ev.front = { type: 'assault', attacker: a, F, D };
   } else ev.front = { type: 'none', F };
 
   // 3. 糧食：運到、吃掉、飢餓
   for (const s of ['red', 'blue']) {
     const a = g[s], hit = ev.raid[other(s)].out;
-    say(`${sideName(s)}糧隊走${ROUTE[O[s].route]}，${hit === 'cut' ? '被截斷，一車也沒到' : hit === 'harass' ? `遭襲擾，只運到 ${delivery[s]} 車` : `平安運到 ${delivery[s]} 車`}${loot[s] ? `；另外奪得敵糧 ${loot[s]} 車` : ''}。`, s);
+    say(`${sideName(s)}糧隊走${ROUTE[O[s].route]}，${hit === 'cut' ? '被截斷，一車也沒到' : hit === 'harass' ? `遭襲擾，只運到 ${delivery[s]} 車` : `平安運到 ${delivery[s]} 車`}${loot[s] ? `；另外奪得敵糧 ${loot[s]} 車` : ''}。`, s, { k: 'grain', side: s, route: O[s].route, hit, n: delivery[s] });
     a.stock += delivery[s] + loot[s];
-    if (a.stock >= cfg.eat) { a.stock = Math.min(cfg.cap, a.stock - cfg.eat); if (a.hunger > 0) { a.hunger--; say(a.hunger ? `${sideName(s)}吃飽了一旬，飢餓減輕為第 ${a.hunger} 級。` : `${sideName(s)}吃飽了一旬，不再挨餓，戰力恢復。`, s); } }
-    else { a.stock = 0; a.hunger++; say(`${sideName(s)}存糧不夠吃，飢餓加重到第 ${a.hunger} 級${a.hunger < cfg.collapse ? `（全軍戰力 ×${multOf(cfg, a.hunger)}）` : ''}。`, s); }
+    if (a.stock >= cfg.eat) { a.stock = Math.min(cfg.cap, a.stock - cfg.eat); if (a.hunger > 0) { a.hunger--; say(a.hunger ? `${sideName(s)}吃飽了一旬，飢餓減輕為第 ${a.hunger} 級。` : `${sideName(s)}吃飽了一旬，不再挨餓，戰力恢復。`, s, { k: 'fed', side: s }); } }
+    else { a.stock = 0; a.hunger++; say(`${sideName(s)}存糧不夠吃，飢餓加重到第 ${a.hunger} 級${a.hunger < cfg.collapse ? `（全軍戰力 ×${multOf(cfg, a.hunger)}）` : ''}。`, s, { k: 'hunger', side: s, level: a.hunger }); }
   }
 
   // 4. 壘破與勝負
@@ -138,7 +138,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
     else {
       frontLoss(d, cfg.breakLoss);
       const k = Math.min(cfg.breakLoot, g[d].stock); g[d].stock -= k; g[breaker].stock = Math.min(cfg.cap, g[breaker].stock + k);
-      say(`${sideName(d)}外壘失守，折損 ${cfg.breakLoss} 個單位、被奪走 ${k} 車糧，退守內壘。內壘再破就全軍潰敗。`);
+      say(`${sideName(d)}外壘失守，折損 ${cfg.breakLoss} 個單位、被奪走 ${k} 車糧，退守內壘。內壘再破就全軍潰敗。`, 'all', { k: 'wall', side: d });
     }
   }
   const units = s => g[s].inf + g[s].cav;
@@ -159,7 +159,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
     if (w) { g.status = w + '_win'; g.result = `對峙 ${cfg.turns} 旬，${sideName(other(w))}糧食先撐不住，只能退兵，${sideName(w)}勝。`; }
     else { g.status = 'draw'; g.result = `對峙 ${cfg.turns} 旬，雙方糧食與兵力相當，不分勝負。`; }
   }
-  if (g.status !== 'playing') say(g.result);
+  if (g.status !== 'playing') say(g.result, 'all', { k: 'end' });
   g.last = { orders: O, ev, delivery, M, F };
   if (!lean) { g.log.push({ turn: g.turn, lines }); const snap = s => ({ inf: g[s].inf, cav: g[s].cav, stock: g[s].stock, hunger: g[s].hunger, walls: g[s].walls });
     g.hist.push({ turn: g.turn, orders: O, delivery, raid: { red: ev.raid.red.out === 'none' && ev.raid.red.sent > 0 ? 'miss' : ev.raid.red.out, blue: ev.raid.blue.out === 'none' && ev.raid.blue.sent > 0 ? 'miss' : ev.raid.blue.out }, after: { red: snap('red'), blue: snap('blue') } }); }
@@ -173,7 +173,7 @@ export const defaultOrder = () => ({ front: { stance: 'hold' }, route: 'main', e
 // 某一方看得到的資訊（雙盲：對方的存糧、命令一律不給，除非斥候探到）
 export function viewFor(g, s) {
   const e = other(s), L = g.last, lastLog = g.log.at(-1), cfg = g.cfg;
-  const pick = lines => lines.filter(l => l.vis === 'all' || l.vis === s).map(l => l.t);
+  const pick = lines => lines.filter(l => l.vis === 'all' || l.vis === s).map(l => ({ t: l.t, m: l.m || null }));
   let scout = null;
   if (L) {
     const en = L.orders[e];
@@ -190,7 +190,7 @@ export function viewFor(g, s) {
 // 投影幕：只有雙方都已經知道的事
 export function publicView(g) {
   const lastLog = g.log.at(-1), over = g.status !== 'playing';
-  const pub = lines => lines.filter(l => l.vis === 'all').map(l => l.t);
+  const pub = lines => lines.filter(l => l.vis === 'all').map(l => ({ t: l.t, m: l.m || null }));
   return { v: VERSION, gid: g.gid, turn: g.turn, status: g.status, result: g.result, how: g.how || '', cfg: g.cfg,
     red: { walls: g.red.walls, lost: g.red.lost }, blue: { walls: g.blue.walls, lost: g.blue.lost },
     lastTurn: lastLog ? lastLog.turn : 0, report: lastLog ? pub(lastLog.lines) : [], history: g.log.map(x => ({ turn: x.turn, lines: pub(x.lines) })),
