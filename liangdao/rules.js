@@ -1,0 +1,217 @@
+// 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
+// 兩軍隔河築壘對峙；各自的糧食沿著「遠段→近段→營壘」這條糧道運上來。
+// 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
+export const VERSION = 3;
+export const DEFAULTS = {
+  inf: 8, cav: 2,      // 步卒、騎兵（單位數）
+  turns: 12,           // 回合上限（一回合一旬）
+  stock: 2,            // 營中存糧（旬），也是上限
+  starve: 3,           // 斷糧後再撐幾旬就潰散
+  fort: 2,             // 有壘可守（營壘，或原地駐守滿一旬）的防守倍數
+  ford: 0.5,           // 人在渡口（河中）的戰力
+  hungry: 0.5,         // 斷糧時的戰力
+  sightInf: 1, sightCav: 2,
+};
+const N = (own, kind, x, y) => ({ own, kind, x, y });
+// 座標以「紅軍在下」為準
+export const NODES = {
+  rR1: N('red', 'road1', 180, 452), rR2: N('red', 'road2', 180, 392), rC: N('red', 'camp', 180, 326), rW: N('red', 'west', 58, 372), rE: N('red', 'east', 302, 372),
+  fW: N(null, 'ford', 58, 260), fM: N(null, 'ford', 180, 260), fE: N(null, 'ford', 302, 260),
+  bC: N('blue', 'camp', 180, 194), bW: N('blue', 'west', 58, 148), bE: N('blue', 'east', 302, 148), bR2: N('blue', 'road2', 180, 128), bR1: N('blue', 'road1', 180, 68),
+};
+export const EDGES = [['rR1', 'rR2'], ['rR2', 'rC'], ['rC', 'rW'], ['rC', 'rE'], ['rC', 'fM'], ['rW', 'fW'], ['rE', 'fE'], ['rW', 'rR2'], ['rE', 'rR1'],
+  ['bR1', 'bR2'], ['bR2', 'bC'], ['bC', 'bW'], ['bC', 'bE'], ['bC', 'fM'], ['bW', 'fW'], ['bE', 'fE'], ['bW', 'bR2'], ['bE', 'bR1']];
+export const ADJ = {}; for (const k in NODES) ADJ[k] = [];
+for (const [a, b] of EDGES) { ADJ[a].push(b); ADJ[b].push(a); }
+export const CAMP = { red: 'rC', blue: 'bC' };
+export const ROAD = { red: ['rR1', 'rR2'], blue: ['bR1', 'bR2'] };
+export const other = s => (s === 'red' ? 'blue' : 'red');
+export const sideName = s => (s === 'red' ? '紅軍' : '藍軍');
+const KIND = { camp: '營壘', road2: '糧道近段', road1: '糧道遠段', west: '西山口', east: '東谷口' };
+const FORD = { fW: '上游渡口', fM: '正面渡口', fE: '下游渡口' };
+export const nodeName = n => (NODES[n].own ? sideName(NODES[n].own) + KIND[NODES[n].kind] : FORD[n]);
+export const isFord = n => NODES[n].kind === 'ford';
+export function dist(a, b) { if (a === b) return 0; const seen = { [a]: 0 }, q = [a]; while (q.length) { const x = q.shift(); for (const y of ADJ[x]) if (!(y in seen)) { seen[y] = seen[x] + 1; if (y === b) return seen[y]; q.push(y); } } return 99; }
+export const fmt = n => (Math.abs(n - Math.round(n)) < 1e-9 ? String(Math.round(n)) : String(+n.toFixed(2)));
+const ustr = (i, c) => [i ? `步卒 ${i}` : '', c ? `騎兵 ${c}` : ''].filter(Boolean).join('、') || '無';
+const cnt = u => (u ? u.inf + u.cav : 0);
+
+export function newGame(opts = {}) {
+  const cfg = { ...DEFAULTS, ...opts };
+  return { v: VERSION, gid: Math.random().toString(36).slice(2, 8), cfg, turn: 1, status: 'playing', result: '', how: '',
+    u: { red: { rC: { inf: cfg.inf, cav: cfg.cav } }, blue: { bC: { inf: cfg.inf, cav: cfg.cav } } }, dug: { red: {}, blue: {} },
+    stock: { red: cfg.stock, blue: cfg.stock }, starve: { red: 0, blue: 0 }, cut: { red: null, blue: null }, lost: { red: 0, blue: 0 }, firstCut: null, log: [], hist: [], revealed: false };
+}
+export const hasDug = (g, s, n) => !isFord(n) && (n === CAMP[s] || !!g.dug[s][n]);
+// 某一方現在看得見哪些點位
+export function sightOf(g, s) {
+  const see = new Set();
+  for (const n in g.u[s]) { const u = g.u[s][n]; if (!cnt(u)) continue; const r = u.cav ? g.cfg.sightCav : g.cfg.sightInf; for (const m in NODES) if (dist(n, m) <= r) see.add(m); }
+  return see;
+}
+// 把命令修正成合法：{ from, path:[一步] 或 [兩步，只限純騎兵], inf, cav }
+export function sanitize(g, s, list) {
+  const left = {}; for (const n in g.u[s]) left[n] = { ...g.u[s][n] };
+  const out = [];
+  for (const o of Array.isArray(list) ? list : []) {
+    if (!o || !left[o.from] || !Array.isArray(o.path) || !o.path.length) continue;
+    let inf = Math.max(0, Math.min(Math.floor(+o.inf || 0), left[o.from].inf)), cav = Math.max(0, Math.min(Math.floor(+o.cav || 0), left[o.from].cav));
+    if (inf + cav === 0) continue;
+    const p = o.path.slice(0, 2);
+    if (!ADJ[o.from].includes(p[0])) continue;
+    if (p.length === 2 && (inf > 0 || !ADJ[p[0]].includes(p[1]) || p[1] === o.from)) p.length = 1;
+    left[o.from].inf -= inf; left[o.from].cav -= cav; out.push({ from: o.from, path: p, inf, cav });
+  }
+  return out;
+}
+
+export function resolveTurn(prev, ordersIn, lean = false) {
+  const g = lean ? prev : structuredClone(prev);
+  if (g.status !== 'playing') return g;
+  const cfg = g.cfg, lines = [], S = ['red', 'blue'];
+  const say = lean ? () => { } : (t, vis, m) => lines.push({ t, vis, m: m || null });
+  const O = { red: sanitize(g, 'red', ordersIn?.red), blue: sanitize(g, 'blue', ordersIn?.blue) };
+  const hungry = { red: g.stock.red <= 0, blue: g.stock.blue <= 0 };
+  const sight0 = { red: sightOf(g, 'red'), blue: sightOf(g, 'blue') };
+  const startHad = { red: {}, blue: {} }, movedOut = { red: {}, blue: {} };
+  for (const s of S) for (const n in g.u[s]) startHad[s][n] = cnt(g.u[s][n]);
+  const U = (s, n) => (g.u[s][n] ||= { inf: 0, cav: 0 });
+  const add = (s, n, i, c) => { const u = U(s, n); u.inf += i; u.cav += c; };
+  const lose = (grp, k) => { const di = Math.min(k, grp.inf); grp.inf -= di; const dc = Math.min(k - di, grp.cav); grp.cav -= dc; g.lost[grp.side] += di + dc; return di + dc; };
+  const power = (s, n, i, c, defending) => (i + c) * (hungry[s] ? cfg.hungry : 1) * (isFord(n) ? cfg.ford : 1) * (defending && hasDug(g, s, n) ? cfg.fort : 1);
+  const why = (s, n, defending) => [defending && hasDug(g, s, n) ? `有壘 ×${cfg.fort}` : '', isFord(n) ? `人在河中 ×${cfg.ford}` : '', hungry[s] ? `斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、');
+  const battles = [];
+  // 每一方的移動群
+  const groups = []; for (const s of S) for (const o of O[s]) groups.push({ side: s, at: o.from, path: o.path, inf: o.inf, cav: o.cav, engaged: false, moves: [] });
+  for (const grp of groups) movedOut[grp.side][grp.at] = (movedOut[grp.side][grp.at] || 0) + grp.inf + grp.cav;
+  for (let step = 0; step < 2; step++) {
+    const mv = groups.filter(x => x.path.length > step && !x.engaged && x.inf + x.cav > 0);
+    if (!mv.length) continue;
+    for (const x of mv) { const u = U(x.side, x.at); u.inf -= x.inf; u.cav -= x.cav; x.to = x.path[step]; x.org = x.at; }
+    const retreats = [];   // { side, to, inf, cav, kind }
+    // 一、兩軍在路上迎面相遇：誰也過不去，就地打一場遭遇戰
+    const done = new Set();
+    for (const a of mv) {
+      if (done.has(a) || a.side !== 'red') continue;
+      const A = mv.filter(x => x.side === 'red' && x.org === a.org && x.to === a.to), B = mv.filter(x => x.side === 'blue' && x.org === a.to && x.to === a.org);
+      if (!B.length) continue;
+      [...A, ...B].forEach(x => { done.add(x); x.engaged = true; });
+      const sum = L => L.reduce((t, x) => ({ inf: t.inf + x.inf, cav: t.cav + x.cav }), { inf: 0, cav: 0 });
+      const ra = sum(A), rb = sum(B), pa = power('red', a.org, ra.inf, ra.cav, false), pb = power('blue', a.to, rb.inf, rb.cav, false);
+      const head = `【遭遇戰】紅軍（${ustr(ra.inf, ra.cav)}，戰力 ${fmt(pa)}）從${nodeName(a.org)}出發，藍軍（${ustr(rb.inf, rb.cav)}，戰力 ${fmt(pb)}）從${nodeName(a.to)}出發，在半路迎面撞上。`;
+      const hit = (L, k) => { for (const x of L) { if (k <= 0) break; k -= lose(x, k); } };
+      let w = null;
+      if (pa === pb) { hit(A, 1); hit(B, 1); say(`${head}勢均力敵，各折損 1 個單位，各自退回原地。`, 'all', { k: 'clash', a: a.org, b: a.to, win: null }); }
+      else { w = pa > pb ? 'red' : 'blue'; const LW = w === 'red' ? A : B, LL = w === 'red' ? B : A, tot = sum(LL), hard = Math.min(pa, pb) * 2 >= Math.max(pa, pb); hit(LL, Math.ceil((tot.inf + tot.cav) / 2)); if (hard) hit(LW, 1);
+        say(`${head}${sideName(w)}占上風：${sideName(other(w))}折損一半${hard ? `，${sideName(w)}折損 1 個單位` : ''}，雙方退回原地。`, 'all', { k: 'clash', a: a.org, b: a.to, win: w }); }
+      for (const x of [...A, ...B]) retreats.push({ side: x.side, to: x.org, inf: x.inf, cav: x.cav, back: true });
+      battles.push({ node: a.org }, { node: a.to });
+    }
+    // 二、抵達
+    const arr = {}; for (const x of mv) if (!x.engaged) { (arr[x.to] ||= { red: [], blue: [] })[x.side].push(x); x.moves.push([x.org, x.to, x.inf, x.cav]); }
+    for (const n in arr) {
+      const stay = { red: cnt(g.u.red[n]), blue: cnt(g.u.blue[n]) }, come = { red: arr[n].red, blue: arr[n].blue };
+      const present = s => stay[s] > 0 || come[s].length > 0;
+      if (!(present('red') && present('blue'))) { for (const s of S) for (const x of come[s]) { add(s, n, x.inf, x.cav); x.at = n; } continue; }
+      // 交戰：原本就在這裡的一方是守軍
+      const def = stay.red > 0 ? 'red' : stay.blue > 0 ? 'blue' : null;
+      const tot = s => { const u = g.u[s][n] || { inf: 0, cav: 0 }; return come[s].reduce((t, x) => ({ inf: t.inf + x.inf, cav: t.cav + x.cav }), { inf: u.inf, cav: u.cav }); };
+      const T = { red: tot('red'), blue: tot('blue') };
+      const attPow = s => come[s].reduce((t, x) => t + power(s, def ? x.org : n, x.inf, x.cav, false), 0);
+      const P = { red: def === 'red' ? power('red', n, T.red.inf, T.red.cav, true) : attPow('red'), blue: def === 'blue' ? power('blue', n, T.blue.inf, T.blue.cav, true) : attPow('blue') };
+      const wet = s => (def ? come[s].some(x => isFord(x.org)) : isFord(n));
+      const hitSide = (s, k) => { const u = g.u[s][n]; if (u && cnt(u) && def === s) { const fake = { side: s, inf: u.inf, cav: u.cav }; const d = lose(fake, k); u.inf = fake.inf; u.cav = fake.cav; k -= d; } for (const x of come[s]) { if (k <= 0) break; k -= lose(x, k); } };
+      const backHome = s => { for (const x of come[s]) { retreats.push({ side: s, to: x.org, inf: x.inf, cav: x.cav, back: true }); x.engaged = true; x.inf = x.cav = 0; } };
+      const note = s => (def === s ? why(s, n, true) : [wet(s) ? `渡河進攻 ×${cfg.ford}` : '', hungry[s] ? `斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、'));
+      const desc = s => `${sideName(s)}（${ustr(T[s].inf, T[s].cav)}，戰力 ${fmt(P[s])}${note(s) ? '：' + note(s) : ''}）`;
+      battles.push({ node: n });
+      for (const s of S) for (const x of come[s]) x.engaged = true;
+      if (def) {
+        const att = other(def), from = [...new Set(come[att].map(x => nodeName(x.org)))].join('、');
+        const head = `【${nodeName(n)}之戰】${desc(att)}從${from}來攻，${desc(def)}防守。`;
+        if (P[att] > P[def]) {
+          const hard = P[def] * 2 >= P[att]; hitSide(def, Math.ceil((T[def].inf + T[def].cav) / 2)); if (hard) hitSide(att, 1);
+          const u = g.u[def][n] || { inf: 0, cav: 0 }; const rest = { inf: u.inf + come[def].reduce((t, x) => t + x.inf, 0), cav: u.cav + come[def].reduce((t, x) => t + x.cav, 0) };
+          if (g.u[def][n]) g.u[def][n] = { inf: 0, cav: 0 }; for (const x of come[def]) x.inf = x.cav = 0;
+          retreats.push({ side: def, from: n, inf: rest.inf, cav: rest.cav, back: false, avoid: come[att].map(x => x.org) });
+          for (const x of come[att]) { add(att, n, x.inf, x.cav); x.at = n; }
+          say(`${head}${sideName(att)}攻下來了：守軍折損一半、敗退${hard ? `；${sideName(att)}折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, win: att, att });
+        } else {
+          const tie = P[att] === P[def], hard = tie || P[att] * 2 >= P[def];
+          hitSide(att, tie ? 1 : Math.ceil((T[att].inf + T[att].cav) / 2)); if (hard) hitSide(def, 1);
+          backHome(att); for (const x of come[def]) { add(def, n, x.inf, x.cav); x.at = n; }
+          say(`${head}攻不下來：${sideName(att)}${tie ? '折損 1 個單位' : '折損一半'}、退回原地${hard ? `；守軍折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, win: def, att });
+        }
+      } else {
+        const head = `【${nodeName(n)}遭遇戰】${desc('red')}與${desc('blue')}同時趕到。`;
+        if (P.red === P.blue) { hitSide('red', 1); hitSide('blue', 1); backHome('red'); backHome('blue'); say(`${head}勢均力敵，各折損 1 個單位，各自退回原地。`, 'all', { k: 'battle', node: n, win: null }); }
+        else { const w = P.red > P.blue ? 'red' : 'blue', l = other(w), hard = P[l] * 2 >= P[w]; hitSide(l, Math.ceil((T[l].inf + T[l].cav) / 2)); if (hard) hitSide(w, 1); backHome(l); for (const x of come[w]) { add(w, n, x.inf, x.cav); x.at = n; }
+          say(`${head}${sideName(w)}占住了這裡：${sideName(l)}折損一半、退回原地${hard ? `；${sideName(w)}折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, win: w }); }
+      }
+    }
+    // 三、敗退
+    for (const r of retreats) {
+      if (r.inf + r.cav <= 0) continue;
+      let to = r.to;
+      if (!r.back) { const e = other(r.side); const cand = ADJ[r.from].filter(m => !cnt(g.u[e][m]) && !(r.avoid || []).includes(m) && m !== CAMP[e]); cand.sort((a, b) => dist(a, CAMP[r.side]) - dist(b, CAMP[r.side])); to = cand[0] || null; }
+      if (!to || cnt(g.u[other(r.side)][to])) { g.lost[r.side] += r.inf + r.cav; say(`${sideName(r.side)}敗兵（${ustr(r.inf, r.cav)}）退路被截，全數潰散。`, 'all', { k: 'rout', side: r.side, node: r.from || r.to }); continue; }
+      add(r.side, to, r.inf, r.cav); if (!r.back) say(`${sideName(r.side)}敗兵（${ustr(r.inf, r.cav)}）退到${nodeName(to)}。`, 'all', { k: 'retreat', side: r.side, from: r.from, to });
+    }
+  }
+  for (const s of S) for (const n in g.u[s]) if (!cnt(g.u[s][n])) delete g.u[s][n];
+  // 行軍紀錄（對方看不看得到，看起點與終點在不在視野內）
+  const sight1 = { red: sightOf(g, 'red'), blue: sightOf(g, 'blue') };
+  if (!lean) { const mvs = []; for (const x of groups) for (const [a, b, i, c] of x.moves) { const e = other(x.side), seen = sight0[e].has(a) || sight1[e].has(b);
+    mvs.push({ t: `${sideName(x.side)}（${ustr(i, c)}）從${nodeName(a)}移動到${nodeName(b)}。`, vis: seen ? 'all' : x.side, m: { k: 'move', side: x.side, from: a, to: b, inf: i, cav: c } }); } lines.unshift(...mvs); }
+  // 築壘：這一旬有人留在原地沒動，下一旬起有壘可守
+  for (const s of S) { const d = {}; for (const n in g.u[s]) if (!isFord(n) && (startHad[s][n] || 0) - (movedOut[s][n] || 0) > 0) d[n] = true; g.dug[s] = d; }
+  // 糧道
+  let ended = null;
+  const capt = s => !cnt(g.u[s][CAMP[s]]) && cnt(g.u[other(s)][CAMP[s]]) > 0;
+  for (const s of S) {
+    const e = other(s), at = ROAD[s].find(n => cnt(g.u[e][n]) > 0) || null; g.cut[s] = at;
+    if (at) {
+      if (!g.firstCut) g.firstCut = { side: e, turn: g.turn }; else if (g.firstCut.turn === g.turn && g.firstCut.side !== e) g.firstCut.side = 'both';
+      if (g.stock[s] > 0) { g.stock[s]--; say(`${sideName(s)}的糧車在${nodeName(at)}被${sideName(e)}攔下，這一旬沒有糧運到。${g.stock[s] > 0 ? `營中存糧只剩 ${g.stock[s]} 旬。` : `營中存糧吃完了，下一旬起全軍挨餓，戰力減半。`}`, 'all', { k: 'supply', side: s, open: false, at }); }
+      else { g.starve[s]++; say(`${sideName(s)}糧道仍被截在${nodeName(at)}，已經斷糧 ${g.starve[s]} 旬${g.starve[s] < cfg.starve ? `（再 ${cfg.starve - g.starve[s]} 旬就撐不住）` : ''}。`, 'all', { k: 'supply', side: s, open: false, at, starve: g.starve[s] }); }
+    } else {
+      const was = g.stock[s]; g.stock[s] = Math.min(cfg.stock, g.stock[s] + 1); g.starve[s] = 0;
+      say(was <= 0 ? `${sideName(s)}糧道打通了，糧車進營，不再挨餓。` : `${sideName(s)}糧車平安進營。`, was <= 0 ? 'all' : s, { k: 'supply', side: s, open: true });
+    }
+  }
+  const left = s => Object.values(g.u[s]).reduce((t, u) => t + cnt(u), 0);
+  const dead = s => capt(s) || g.starve[s] >= cfg.starve || left(s) <= 0;
+  const reason = s => (capt(s) ? `${sideName(s)}營壘失守` : left(s) <= 0 ? `${sideName(s)}全軍覆沒` : `${sideName(s)}斷糧 ${cfg.starve} 旬，全軍潰散`);
+  if (dead('red') && dead('blue')) { g.status = 'draw'; g.how = 'both'; g.result = `${reason('red')}，${reason('blue')}，兩敗俱傷。`; }
+  else if (dead('red') || dead('blue')) { const l = dead('red') ? 'red' : 'blue'; g.status = other(l) + '_win'; g.how = capt(l) ? 'camp' : left(l) <= 0 ? 'wiped' : 'starve'; g.result = `${reason(l)}，${sideName(other(l))}勝。`; }
+  else if (g.turn >= cfg.turns) {
+    g.how = 'time'; const sc = s => g.stock[s] - g.starve[s], r = sc('red'), b = sc('blue'), ur = left('red'), ub = left('blue');
+    const w = r !== b ? (r > b ? 'red' : 'blue') : ur !== ub ? (ur > ub ? 'red' : 'blue') : null;
+    if (w) { g.status = w + '_win'; g.result = `對峙 ${cfg.turns} 旬，${r !== b ? `${sideName(other(w))}糧食先撐不住` : `${sideName(other(w))}折損較重`}，只能退兵，${sideName(w)}勝。`; }
+    else { g.status = 'draw'; g.result = `對峙 ${cfg.turns} 旬，雙方糧食與兵力相當，不分勝負。`; }
+  }
+  if (g.status !== 'playing') say(g.result, 'all', { k: 'end' });
+  g.last = { orders: O };
+  if (!lean) { g.log.push({ turn: g.turn, lines }); g.hist.push({ turn: g.turn, orders: O, stock: { ...g.stock }, cut: { ...g.cut }, left: { red: left('red'), blue: left('blue') } }); }
+  if (g.status === 'playing') g.turn++;
+  return g;
+}
+export const unitsLeft = (g, s) => Object.values(g.u[s]).reduce((t, u) => t + cnt(u), 0);
+
+// 某一方看得到的資訊（雙盲）
+export function viewFor(g, s) {
+  const e = other(s), see = sightOf(g, s), L = g.log.at(-1), over = g.status !== 'playing';
+  const enemy = {}; for (const n in g.u[e]) if (over || see.has(n)) enemy[n] = { ...g.u[e][n], dug: hasDug(g, e, n) };
+  const mine = {}; for (const n in g.u[s]) mine[n] = { ...g.u[s][n], dug: hasDug(g, s, n) };
+  const pick = lines => lines.filter(l => l.vis === 'all' || l.vis === s).map(l => ({ t: l.t, m: l.m }));
+  return { v: VERSION, gid: g.gid, side: s, turn: g.turn, status: g.status, result: g.result, how: g.how, cfg: g.cfg, mine, enemy, see: [...see],
+    stock: g.stock[s], starve: g.starve[s], cut: g.cut[s], cutting: g.cut[e], lost: { ...g.lost }, lastTurn: L ? L.turn : 0, report: L ? pick(L.lines) : [], myLast: g.last ? g.last.orders[s] : [],
+    history: g.log.map(x => ({ turn: x.turn, lines: pick(x.lines).filter(l => !l.m || l.m.k !== 'move') })), revealed: !!g.revealed,
+    final: over ? { stock: g.stock, starve: g.starve, hist: g.hist } : null };
+}
+export function publicView(g) {
+  const L = g.log.at(-1), over = g.status !== 'playing', pub = lines => lines.filter(l => l.vis === 'all').map(l => ({ t: l.t, m: l.m }));
+  const both = s => { const o = {}; if (over) for (const n in g.u[s]) o[n] = { ...g.u[s][n], dug: hasDug(g, s, n) }; return o; };
+  return { v: VERSION, gid: g.gid, turn: g.turn, status: g.status, result: g.result, how: g.how, cfg: g.cfg, red: both('red'), blue: both('blue'), lost: { ...g.lost }, cut: { ...g.cut },
+    lastTurn: L ? L.turn : 0, report: L ? pub(L.lines) : [], history: g.log.map(x => ({ turn: x.turn, lines: pub(x.lines).filter(l => !l.m || l.m.k !== 'move') })), revealed: !!g.revealed, final: over ? { stock: g.stock, starve: g.starve, hist: g.hist } : null };
+}
