@@ -61,14 +61,14 @@ const STYLES = [
     px: (h, x, z, edge, river, lv) => { let c = h < 0.75 ? [217, 199, 163] : h < 2.05 ? [201, 160, 92] : h < 3.35 ? [164, 74, 46] : h < 4.65 ? [98, 140, 118] : [226, 216, 196]; if (river) c = Math.sin((z - riverZ(x)) * 9 + Math.sin(x * 1.5) * 1.2) > 0.6 ? [60, 70, 80] : [232, 228, 214]; const n = hash(Math.floor(x * 16), Math.floor(z * 16)); c = [c[0] - n * 14, c[1] - n * 14, c[2] - n * 12]; if (edge) c = [38, 30, 26]; return c; },
     road: ['#f1e6c8', 5, '#2a211c'], trail: ['#2a211c', 1.8, [6, 5]], ring: '#2a211c', terrain: { type: 'lambert' }, edgeW: 2,
     unit: side => ({ type: 'toon', color: side === 'red' ? 0xa63a26 : 0x2f5d8c }), trim: 0x221c18, wood: { type: 'toon', color: 0x6b4a2a }, tree: [0x5a8c74, 0x3f6f5c], amb: [0xffffff, 0.86], sun: [0xfff2dc, 0.42, [10, 30, 20]], shadows: false, grain: 0.12, vignette: 0.35, cracks: true },
-  { key: 'milday', name: '戊一・軍用地形圖（日間）', note: '像現代軍用地形圖鋪在立體地形上：暈渲（山的明暗）、等高線、方格座標與編號、紅色補給線；部隊頭上是制式兵種符號牌（步兵打叉、騎兵一斜線、旁邊是兵力），地面畫著進攻箭頭與目標圈。', bg: 0x4f5648, fog: [0x4f5648, 90, 190], step: 0.5, quant: 0, mil: true,
+  { key: 'milday', name: '戊一・軍用地形圖（日間）', note: '像現代軍用地形圖鋪在立體地形上：暈渲（山的明暗）、等高線、方格座標與編號、紅色補給線、白底黑字的地名牌。', bg: 0x4f5648, fog: [0x4f5648, 90, 190], step: 0.5, quant: 0, mil: true,
     px: (h, x, z, edge, river, lv, slope, shade) => { const T = [[214, 220, 184], [222, 218, 176], [216, 204, 160], [204, 186, 142], [190, 168, 126], [178, 156, 120], [196, 186, 168], [226, 222, 212]]; const t = Math.max(0, Math.min(6.999, h * 1.15)); let c = mix(T[Math.floor(t)], T[Math.floor(t) + 1], t % 1); if (h > 0.9 && h < 4.6 && hash(Math.floor(x * 0.9), Math.floor(z * 0.9)) > 0.45) c = mix(c, [150, 182, 128], 0.42); c = [c[0] * shade, c[1] * shade, c[2] * shade]; if (river) c = [150, 196, 226]; if (edge) c = river ? [40, 100, 160] : (lv % 5 === 0 ? [122, 78, 40] : mix(c, [140, 96, 56], 0.75)); const g = Math.abs(x / 5 - Math.round(x / 5)) < 0.012 || Math.abs(z / 5 - Math.round(z / 5)) < 0.012; if (g && !edge) c = mix(c, [20, 20, 20], 0.6); return c; },
     road: ['#cf2f27', 3.2, '#1a1a1a'], trail: ['#1a1a1a', 1.5, [9, 5]], ring: '#1a1a1a', terrain: { type: 'basic' }, gridInk: '#111', labelBg: '#ffffffee', labelInk: '#111',
-    unit: side => ({ type: 'lambert', color: side === 'red' ? 0xc8322b : 0x1f5fb4 }), trim: 0x2b2b2b, wood: { type: 'lambert', color: 0x6f5a3c }, tree: [0x5f8f52, 0x4f7d48], amb: [0xffffff, 0.9], sun: [0xffffff, 0.45, [-14, 30, 16]], shadows: true, grain: 0.03, vignette: 0.45, symbols: true },
-  { key: 'milnight', name: '戊二・數位戰術圖台（深色）', note: '像現代指揮所的數位圖台：深色暈渲地形、綠色等高線、青色方格座標、發亮的補給線；制式兵種符號牌與作戰箭頭最醒目。投影幕上對比最強。', bg: 0x070a09, fog: [0x070a09, 90, 190], step: 0.5, quant: 0, mil: true,
+    unit: side => ({ type: 'lambert', color: side === 'red' ? 0xc8322b : 0x1f5fb4 }), trim: 0x2b2b2b, wood: { type: 'lambert', color: 0x6f5a3c }, tree: [0x5f8f52, 0x4f7d48], amb: [0xffffff, 0.9], sun: [0xffffff, 0.45, [-14, 30, 16]], shadows: true, grain: 0.03, vignette: 0.45, symbols: false },
+  { key: 'milnight', name: '戊二・數位戰術圖台（深色）', note: '像現代指揮所的數位圖台：深色暈渲地形、綠色等高線、青色方格座標、發亮的補給線。投影幕上對比最強。', bg: 0x070a09, fog: [0x070a09, 90, 190], step: 0.5, quant: 0, mil: true,
     px: (h, x, z, edge, river, lv, slope, shade) => { const t = Math.max(0, Math.min(1, h / 6)); let c = mix([34, 46, 40], [104, 112, 88], t); const sh = 0.45 + (shade - 0.55) * 1.6; c = [c[0] * sh, c[1] * sh, c[2] * sh]; if (river) c = [18, 52, 78]; if (edge) c = river ? [70, 170, 230] : (lv % 5 === 0 ? [150, 230, 150] : mix(c, [96, 170, 104], 0.6)); const g = Math.abs(x / 5 - Math.round(x / 5)) < 0.012 || Math.abs(z / 5 - Math.round(z / 5)) < 0.012; if (g && !edge) c = mix(c, [90, 220, 220], 0.5); return c; },
     road: ['#ffb347', 3.2, '#3a2500'], trail: ['#e8e8e8', 1.4, [9, 5]], ring: '#e8e8e8', terrain: { type: 'basic' }, gridInk: '#7fe6e6', labelBg: '#0c1513ee', labelInk: '#e8fff4',
-    unit: side => ({ type: 'lambert', color: side === 'red' ? 0xff4a3d : 0x3d8bff }), trim: 0xd8dde0, wood: { type: 'lambert', color: 0x8a7a5a }, tree: [0x24382c, 0x1d2f25], amb: [0xffffff, 0.95], sun: [0xffffff, 0.35, [-14, 30, 16]], shadows: false, grain: 0.05, vignette: 0.5, symbols: true },
+    unit: side => ({ type: 'lambert', color: side === 'red' ? 0xff4a3d : 0x3d8bff }), trim: 0xd8dde0, wood: { type: 'lambert', color: 0x8a7a5a }, tree: [0x24382c, 0x1d2f25], amb: [0xffffff, 0.95], sun: [0xffffff, 0.35, [-14, 30, 16]], shadows: false, grain: 0.05, vignette: 0.5, symbols: false },
 ];
 
 const q = new URLSearchParams(location.search);
@@ -103,14 +103,7 @@ function terrainTexture(S) {
     ctx.setLineDash([]); ctx.font = `700 ${1.05 * u}px monospace`; ctx.fillStyle = S.gridInk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let gx = -20; gx <= 20; gx += 5) for (const zz of [-29.6, 29.6]) ctx.fillText(String(50 + gx / 5).padStart(2, '0'), (gx / 44 + 0.5) * W, (zz / 62 + 0.5) * Ht);
     for (let gz = -30; gz <= 30; gz += 5) for (const xx of [-21, 21]) ctx.fillText(String(30 - gz / 5).padStart(2, '0'), (xx / 44 + 0.5) * W, (gz / 62 + 0.5) * Ht);
-    // 作戰圖形：紅軍奇兵繞東路的進攻軸線與目標圈、藍軍往西山口的機動
-    const arrow = (pts, col, wd) => { const q = pts.map(n => (typeof n === 'string' ? P(n) : [(n[0] / 44 + 0.5) * W, (n[1] / 62 + 0.5) * Ht])); ctx.beginPath(); ctx.moveTo(...q[0]); for (const p of q.slice(1, -1)) ctx.lineTo(...p); const a = q.at(-2), b = q.at(-1), d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, e = [b[0] - ux * wd * 2.4, b[1] - uy * wd * 2.4]; ctx.lineTo(...e); ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.lineJoin = 'round'; ctx.lineCap = 'butt'; ctx.globalAlpha = 0.55; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(...b); ctx.lineTo(e[0] - uy * wd * 1.3, e[1] + ux * wd * 1.3); ctx.lineTo(e[0] + uy * wd * 1.3, e[1] - ux * wd * 1.3); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; };
-    const R = S.key === 'milnight' ? '#ff5a4a' : '#c8322b', B = S.key === 'milnight' ? '#4d9bff' : '#1f5fb4';
-    arrow([[1.6, 9.4], [10.6, 12.6], [13.8, 6], [13.8, -6], [10.4, -12.4], [2.6, -17.6]], R, 0.75 * u);
-    arrow([[-2.2, -8.6], [-9.6, -12.6]], B, 0.6 * u);
-    const o = P('bR1'); ctx.beginPath(); ctx.ellipse(o[0], o[1], 3.3 * u, 2.3 * u, 0, 0, 7); ctx.strokeStyle = R; ctx.lineWidth = 0.2 * u; ctx.setLineDash([0.7 * u, 0.45 * u]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.font = `800 ${1.0 * u}px sans-serif`; ctx.fillStyle = R; ctx.fillText('目標', o[0] + 4.4 * u, o[1] + 2.1 * u);
+    const R = S.key === 'milnight' ? '#ff5a4a' : '#c8322b';
     ctx.save(); ctx.translate(...P('rR1')); ctx.rotate(-Math.PI / 2); ctx.fillStyle = S.key === 'milnight' ? '#ffb347' : '#a0201a'; ctx.font = `800 ${0.82 * u}px sans-serif`; ctx.fillText('主要補給線', 2.9 * u, -1.25 * u); ctx.restore();
   }
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
@@ -141,22 +134,67 @@ function build(idx) {
   const put = (m, x, y, z, par) => { m.position.set(x, y, z); m.castShadow = S.shadows; (par || scene).add(m); return m; };
   const cyl = (rt, rb, h, m, seg = 10) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
   const tex = { inf: {}, cav: {} };
+  const night = S.key === 'milnight';
+  const A = { armor: mat({ ...S.unit('red'), color: night ? 0x9aa4a8 : S.mil ? 0x4a4038 : 0x4d3d2c }), dark: mat({ ...S.unit('red'), color: night ? 0x2a3033 : 0x2a221c }), skin: mat({ ...S.unit('red'), color: 0xd8a878 }), metal: mat({ ...S.unit('red'), color: 0xc9ccd0 }), tassel: mat({ ...S.unit('red'), color: 0xd81e1e }),
+    horse: [0x6b4a2f, 0x8a5a36, 0x3f2e22, 0x9c7a55, 0x5a3c28].map(c => mat({ ...S.unit('red'), color: night ? c + 0x202020 : c })) };
+  const part = (geo, m, x, y, z, par, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = S.shadows; par.add(o); return o; };
+  const C = (rt, rb, h, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg), SP = (r, a = 10, b = 8) => new THREE.SphereGeometry(r, a, b);
+  const helmet = (G, y, m) => { part(new THREE.SphereGeometry(0.138, 12, 8, 0, 6.3, 0, 1.75), A.armor, 0, y, 0, G); { const ng = part(new THREE.CylinderGeometry(0.135, 0.17, 0.13, 10, 1, true, 1.57, 3.14), A.armor, 0, y - 0.09, 0, G); ng.material = A.armor.clone(); ng.material.side = THREE.DoubleSide; } part(C(0.02, 0.025, 0.09, 6), A.armor, 0, y + 0.16, 0, G); part(new THREE.ConeGeometry(0.055, 0.15, 8), A.tassel, 0, y + 0.27, 0, G).rotation.x = Math.PI; };
+  // 步卒：胄（帶護頸、紅纓）、披膊、札甲、甲裙、長戈、大盾
   function soldier(side, x, z, rot) {
-    const G = new THREE.Group();
-    if (S.standee) { const t = tex.inf[side] ||= standeeTex('inf', S.unit(side).color); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.2), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); m.position.y = 0.62; m.castShadow = true; G.add(m); put(cyl(0.3, 0.3, 0.05, M.trim, 14), 0, 0.03, 0, G); }
-    else { const m = M[side]; put(cyl(0.085, 0.075, 0.42, M.trim, 8), -0.1, 0.21, 0, G); put(cyl(0.085, 0.075, 0.42, M.trim, 8), 0.1, 0.21, 0, G); put(cyl(0.2, 0.3, 0.36, m), 0, 0.54, 0, G); put(cyl(0.2, 0.19, 0.42, m), 0, 0.88, 0, G);
-      put(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), M.sack), 0, 1.2, 0, G); put(new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, 6.3, 0, 1.6), M.trim), 0, 1.24, 0, G); put(cyl(0.012, 0.03, 0.16, m, 6), 0, 1.44, 0, G);
-      put(cyl(0.018, 0.018, 1.9, M.wood, 6), 0.26, 0.95, 0.05, G); put(cyl(0.0, 0.045, 0.22, M.trim, 6), 0.26, 2.0, 0.05, G); const sh = put(cyl(0.2, 0.2, 0.04, m, 12), -0.24, 0.82, 0.12, G); sh.rotation.x = Math.PI / 2; }
-    G.position.set(x, Y(x, z), z); G.rotation.y = rot; G.scale.setScalar(1.25); scene.add(G); return G;
+    const G = new THREE.Group(), m = M[side];
+    if (S.standee) { const t = tex.inf[side] ||= standeeTex('inf', S.unit(side).color); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.2), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); p.position.y = 0.62; p.castShadow = true; G.add(p); put(cyl(0.3, 0.3, 0.05, M.trim, 14), 0, 0.03, 0, G); }
+    else {
+      for (const sx of [-0.11, 0.11]) { part(C(0.085, 0.09, 0.18), A.dark, sx, 0.09, 0.02, G); part(C(0.075, 0.07, 0.36), A.dark, sx, 0.34, 0, G); }
+      part(C(0.2, 0.32, 0.38, 8), m, 0, 0.66, 0, G); part(C(0.325, 0.325, 0.05, 8), A.dark, 0, 0.49, 0, G);
+      part(C(0.22, 0.2, 0.44, 8), A.armor, 0, 1.03, 0, G); part(C(0.215, 0.215, 0.07, 8), m, 0, 0.85, 0, G);
+      for (const sx of [-0.26, 0.26]) { const sh = part(SP(0.12), A.armor, sx, 1.2, 0, G); sh.scale.set(1.15, 0.7, 1.2); }
+      part(C(0.055, 0.05, 0.34), m, 0.29, 1.03, 0.05, G, 0.25); part(C(0.05, 0.045, 0.3), m, 0.29, 0.88, 0.22, G, -1.15); part(SP(0.052), A.skin, 0.29, 0.86, 0.36, G);
+      part(C(0.017, 0.017, 2.3, 6), M.wood, 0.29, 1.15, 0.37, G); part(new THREE.ConeGeometry(0.045, 0.24, 6), A.metal, 0.29, 2.42, 0.37, G); part(new THREE.BoxGeometry(0.26, 0.05, 0.02), A.metal, 0.39, 2.2, 0.37, G); part(new THREE.ConeGeometry(0.05, 0.14, 6), A.tassel, 0.29, 2.07, 0.37, G).rotation.x = Math.PI;
+      part(C(0.055, 0.05, 0.34), m, -0.29, 1.03, 0.08, G, 0.5); const SG = new THREE.Group(); SG.position.set(-0.36, 0.95, 0.1); SG.rotation.y = -0.75; G.add(SG); const shd = part(new THREE.CylinderGeometry(0.3, 0.3, 0.66, 10, 1, true, -0.5, 1.0), m, 0, 0, -0.14, SG); shd.material = m.clone(); shd.material.side = THREE.DoubleSide; part(SP(0.05), A.metal, 0, 0.02, 0.17, SG); for (const dy of [-0.31, 0.31]) part(new THREE.BoxGeometry(0.3, 0.045, 0.02), A.dark, 0, dy, 0.15, SG);
+      for (const dy of [0.93, 1.03, 1.13]) part(C(0.224, 0.224, 0.018, 8), A.dark, 0, dy, 0, G);
+      part(C(0.06, 0.07, 0.08), A.skin, 0, 1.28, 0, G); part(SP(0.118, 12, 10), A.skin, 0, 1.39, 0, G); helmet(G, 1.41, m);
+    }
+    G.position.set(x, Y(x, z), z); G.rotation.y = rot; G.scale.setScalar(1.3); scene.add(G); return G;
   }
+  // 騎兵：有胸、有臀、有頸、有頭的馬，前蹄抬起；騎士持長矛，鞍韉用隊色
+  let hk = 0;
   function rider(side, x, z, rot) {
-    const G = new THREE.Group();
-    if (S.standee) { const t = tex.cav[side] ||= standeeTex('cav', S.unit(side).color); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); m.position.y = 0.72; m.castShadow = true; G.add(m); put(cyl(0.5, 0.5, 0.05, M.trim, 16), 0, 0.03, 0, G); }
-    else { const m = M[side], hm = S.key === 'loess' ? mat({ type: 'lambert', color: 0x5a4030 }) : S.mil || S.key === 'mural' ? mat({ ...S.unit(side), color: 0x4a3a30 }) : M.trim;
-      const b = put(cyl(0.26, 0.28, 1.0, hm, 10), 0, 0.82, 0, G); b.rotation.z = Math.PI / 2; for (const [dx, dz] of [[-0.38, -0.14], [-0.38, 0.14], [0.38, -0.14], [0.38, 0.14]]) put(cyl(0.06, 0.05, 0.6, hm, 6), dx, 0.3, dz, G);
-      const nk = put(cyl(0.13, 0.18, 0.55, hm, 8), 0.56, 1.14, 0, G); nk.rotation.z = -0.7; const hd = put(cyl(0.09, 0.13, 0.38, hm, 8), 0.82, 1.3, 0, G); hd.rotation.z = -1.9; const tl = put(cyl(0.03, 0.06, 0.45, hm, 6), -0.6, 0.78, 0, G); tl.rotation.z = 0.6;
-      put(cyl(0.17, 0.2, 0.45, m), 0, 1.3, 0, G); put(new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), M.sack), 0, 1.64, 0, G); put(new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8, 0, 6.3, 0, 1.6), M.trim), 0, 1.68, 0, G); put(cyl(0.016, 0.016, 2.0, M.wood, 6), 0.1, 1.5, 0.24, G).rotation.z = -0.5; }
-    G.position.set(x, Y(x, z), z); G.rotation.y = rot; G.scale.setScalar(1.25); scene.add(G); return G;
+    const G = new THREE.Group(), m = M[side];
+    if (S.standee) { const t = tex.cav[side] ||= standeeTex('cav', S.unit(side).color); const p = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); p.position.y = 0.72; p.castShadow = true; G.add(p); put(cyl(0.5, 0.5, 0.05, M.trim, 16), 0, 0.03, 0, G); }
+    else {
+      const hm = A.horse[hk++ % A.horse.length];
+      const body = part(new THREE.LatheGeometry([[0, 0], [0.2, 0.04], [0.31, 0.24], [0.3, 0.55], [0.26, 0.85], [0.31, 1.12], [0.25, 1.34], [0, 1.42]].map(p => new THREE.Vector2(p[0], p[1])), 14), hm, 0.71, 1.0, 0, G, 0, 0, Math.PI / 2); body.scale.z = 0.82;
+      part(C(0.12, 0.22, 0.72, 10), hm, 0.78, 1.42, 0, G, 0, 0, -0.62); part(C(0.075, 0.125, 0.44, 8), hm, 1.1, 1.66, 0, G, 0, 0, -1.95); part(C(0.06, 0.075, 0.12, 8), A.dark, 1.3, 1.58, 0, G, 0, 0, -1.95);
+      for (const sz of [-0.065, 0.065]) part(new THREE.ConeGeometry(0.035, 0.12, 6), hm, 0.93, 1.88, sz, G);
+      part(new THREE.BoxGeometry(0.62, 0.17, 0.045), A.dark, 0.66, 1.56, 0, G, 0, 0, 0.95); part(C(0.065, 0.025, 0.66, 8), A.dark, -0.81, 0.94, 0, G, 0, 0, -0.35);
+      const leg = (lx, lz, a, b) => { const U = new THREE.Group(); U.position.set(lx, 0.98, lz); U.rotation.z = a; G.add(U); part(C(0.095, 0.065, 0.5), hm, 0, -0.25, 0, U); const L = new THREE.Group(); L.position.set(0, -0.5, 0); L.rotation.z = b; U.add(L); part(C(0.055, 0.045, 0.46), hm, 0, -0.23, 0, L); part(C(0.06, 0.065, 0.08), A.dark, 0, -0.5, 0, L); };
+      leg(0.5, 0.17, 0.75, -1.45); leg(0.48, -0.17, -0.08, 0.08); leg(-0.52, 0.17, 0.12, -0.2); leg(-0.56, -0.17, -0.22, 0.3);
+      part(new THREE.BoxGeometry(0.6, 0.05, 0.6), m, 0, 1.31, 0, G); for (const sz of [-0.285, 0.285]) part(new THREE.BoxGeometry(0.5, 0.24, 0.03), m, 0, 1.18, sz, G); part(new THREE.BoxGeometry(0.4, 0.07, 0.4), A.dark, 0, 1.36, 0, G);
+      for (const sz of [-0.27, 0.27]) { part(C(0.07, 0.06, 0.52), A.dark, 0.08, 1.14, sz, G, 0, 0, 0.3); part(C(0.07, 0.075, 0.14), A.dark, 0.17, 0.86, sz, G); }
+      part(C(0.2, 0.26, 0.18, 8), m, 0, 1.47, 0, G); part(C(0.2, 0.18, 0.42, 8), A.armor, 0, 1.76, 0, G);
+      for (const sz of [-0.25, 0.25]) { const sh = part(SP(0.11), A.armor, 0, 1.93, sz, G); sh.scale.set(1.2, 0.7, 1.1); }
+      part(C(0.05, 0.045, 0.36), m, 0.12, 1.78, 0.27, G, 0, 0, 0.8); part(SP(0.05), A.skin, 0.26, 1.64, 0.27, G); part(C(0.05, 0.045, 0.36), m, 0.13, 1.76, -0.27, G, 0, 0, 0.95); part(SP(0.05), A.skin, 0.28, 1.65, -0.27, G);
+      part(C(0.017, 0.017, 2.7, 6), M.wood, 0.42, 1.86, 0.3, G, 0, 0, -1.08); part(new THREE.ConeGeometry(0.045, 0.26, 6), A.metal, 1.67, 2.53, 0.3, G, 0, 0, -1.08); part(new THREE.ConeGeometry(0.05, 0.14, 6), A.tassel, 1.48, 2.43, 0.3, G, 0, 0, 2.06);
+      part(C(0.06, 0.07, 0.08), A.skin, 0, 2.0, 0, G); part(SP(0.115, 12, 10), A.skin, 0, 2.1, 0, G); const hg = new THREE.Group(); hg.rotation.y = Math.PI / 2; G.add(hg); helmet(hg, 2.12, m);
+    }
+    G.position.set(x, Y(x, z), z); G.rotation.y = rot; G.scale.setScalar(1.3); scene.add(G); return G;
+  }
+  // 命令箭頭：貼著地形的寬箭頭（白邊＋隊色），中段掛一塊牌子寫派了誰
+  function orderArrow(side, nodes, text) {
+    const col = side === 'red' ? (night ? 0xff5a4a : 0xe23b2e) : (night ? 0x4d9bff : 0x2f7df0), pts = [];
+    // 控制點：起點與終點各縮一段（不壓在棋子上），轉角削圓，再等距取樣
+    let ctrl = nodes.map(n => ND[n].slice()); { const a = ctrl[0], b = ctrl[1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); ctrl[0] = [a[0] + (b[0] - a[0]) * 2.1 / d, a[1] + (b[1] - a[1]) * 2.1 / d]; const y = ctrl.at(-1), x = ctrl.at(-2), e = Math.hypot(y[0] - x[0], y[1] - x[1]); ctrl[ctrl.length - 1] = [y[0] - (y[0] - x[0]) * 2.0 / e, y[1] - (y[1] - x[1]) * 2.0 / e]; }
+    for (let r = 0; r < 3 && ctrl.length > 2; r++) { const o = [ctrl[0]]; for (let k = 0; k < ctrl.length - 1; k++) { const a = ctrl[k], b = ctrl[k + 1]; if (k > 0) o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]); if (k < ctrl.length - 2) o.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(ctrl.at(-1)); ctrl = o; }
+    for (let k = 0; k < ctrl.length - 1; k++) { const a = ctrl[k], b = ctrl[k + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / 0.3)); for (let t = 0; t < n; t++) pts.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } pts.push(ctrl.at(-1));
+    const gy = (x, z) => Math.max(H(x, z), -0.08) + 0.3;
+    const ribbon = (w, hw, c, dy, op) => { const v = [], n = pts.length, headN = Math.round(1.9 / 0.3);
+      for (let i = 0; i < n; i++) { const p = pts[i], q = pts[Math.min(n - 1, i + 1)], o = pts[Math.max(0, i - 1)], tx = q[0] - o[0], tz = q[1] - o[1], L = Math.hypot(tx, tz) || 1, nx = -tz / L, nz = tx / L, k = n - 1 - i, half = k < headN ? hw * (k / headN) : w; v.push([p[0] + nx * half, gy(p[0], p[1]) + dy, p[1] + nz * half], [p[0] - nx * half, gy(p[0], p[1]) + dy, p[1] - nz * half]); }
+      const pos = []; for (let i = 0; i < n - 1; i++) { const a = v[i * 2], b = v[i * 2 + 1], c2 = v[i * 2 + 2], d = v[i * 2 + 3]; pos.push(...a, ...b, ...c2, ...b, ...d, ...c2); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const mm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: op < 1, opacity: op, fog: false })); mm.renderOrder = 5; scene.add(mm); };
+    ribbon(0.62, 1.3, night ? 0x000000 : 0xffffff, 0, 1); ribbon(0.44, 1.02, col, 0.04, 1);
+    const mid = pts[Math.floor(pts.length * 0.42)], cv = document.createElement('canvas'); cv.width = 200; cv.height = 72; const c = cv.getContext('2d'); c.fillStyle = '#' + col.toString(16).padStart(6, '0'); c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.roundRect ? c.roundRect(4, 6, 192, 60, 30) : c.rect(4, 6, 192, 60); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '800 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 100, 38);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(2.5, 0.9, 1); sp.position.set(mid[0], gy(mid[0], mid[1]) + 1.1, mid[1]); sp.renderOrder = 9; scene.add(sp);
   }
   function squad(side, node, ni, nc, o = {}) {
     const [cx, cz] = ND[node], rot = side === 'red' ? Math.PI : 0, per = 2, n = ni * per, cols = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(n * 1.6)))); let k = 0;
@@ -187,12 +225,16 @@ function build(idx) {
   function trees() { const tm = S.tree.map(c => mat({ ...S.terrain, type: S.terrain.type === 'phong' ? 'phong' : S.unit('red').type, shininess: 40, specular: 0x554422, color: c, flat: S.flat })); let n = 0;
     for (let k = 0; k < 2600 && n < 230; k++) { const x = (rnd() - 0.5) * 42, z = (rnd() - 0.5) * 60, h = H(x, z); if (h < 0.9 || h > 5.2) continue; let near = 9; for (const q in ND) near = Math.min(near, Math.hypot(x - ND[q][0], z - ND[q][1])); if (near < 2.6) continue; const s = 0.7 + rnd() * 0.7, y = S.quant ? Math.round(h / S.quant) * S.quant : h;
       put(new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 1.25 * s, S.flat ? 5 : 8), tm[n % tm.length]), x, y + 0.75 * s, z); n++; } }
+  if (q.get('figs')) { soldier('red', -3.0, 13.4, 0.55); rider('red', -0.9, 13.4, -0.5); soldier('blue', 1.9, 13.4, 0.55); rider('blue', 4.0, 13.4, -0.5); }
+  else {
   camp('red'); camp('blue'); depot('rD'); depot('bD'); trees();
   // 一個對局瞬間：紅軍騎兵正在下游渡口渡河、兩個步卒守糧道近段（已築壘）；藍軍三個步卒在西山口、兩個守遠段
   if (S.mil) { label('rC', '紅軍營壘', 4.6, 2.4); label('bC', '藍軍營壘', -4.6, -2.4); label('rR2', '糧道近段', -3, 0.6); label('rR1', '糧道遠段', -3, 0.6); label('bR2', '糧道近段', 3, -0.6); label('bR1', '糧道遠段', 3.2, 1.4); label('rW', '西山口', 0, 2); label('rE', '東谷口', 0.6, 2.2); label('bW', '西山口', 0, -2.2); label('bE', '東谷口', 0, -2); label('fW', '上游渡口', 0, 2); label('fM', '正面渡口', 3.2, 1.6); label('fE', '下游渡口', -0.4, 2.2); }
   squad('red', 'rC', 5, 0, { flag: S.mil }); squad('red', 'fE', 0, 2, { cz: 0 }); squad('red', 'rR2', 2, 0, { dug: true, dx: 1.3 }); squad('red', 'rE', 1, 0);
   squad('blue', 'bC', 4, 1, { flag: S.mil }); squad('blue', 'bW', 3, 0); squad('blue', 'bR1', 2, 0, { dug: true, dx: -1.3 });
+  orderArrow('red', ['fE', 'bE', 'bR1'], '騎兵 2'); orderArrow('red', ['rC', 'rW'], '步卒 2'); orderArrow('blue', ['bC', 'bE'], '步卒 3');
   for (const z of [22, 16.4, 10.2]) cart(-0.15, z, Math.PI / 2); for (const z of [-22, -16.4, -10.2]) cart(0.15, z, -Math.PI / 2);
+  }
   drawOverlay(); frame();
   document.getElementById('cap').innerHTML = `<b>${S.name}</b>${S.note}`;
   [...document.querySelectorAll('#bar button')].forEach(b => b.classList.toggle('on', +b.dataset.i === idx));
@@ -205,7 +247,7 @@ function drawOverlay() {
 }
 function frame() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 40 : 30; camera.updateProjectionMatrix();
-  const d = cam.dist * (w < h ? 1 : 0.78); camera.position.set(cam.tx + d * Math.sin(cam.pol) * Math.sin(cam.az), d * Math.cos(cam.pol), cam.tz + d * Math.sin(cam.pol) * Math.cos(cam.az)); camera.lookAt(cam.tx, 0, cam.tz);
+  const d = cam.dist * (w < h ? 1 : 0.78); camera.position.set(cam.tx + d * Math.sin(cam.pol) * Math.sin(cam.az), (cam.ty || 0) + d * Math.cos(cam.pol), cam.tz + d * Math.sin(cam.pol) * Math.cos(cam.az)); camera.lookAt(cam.tx, cam.ty || 0, cam.tz);
   scene.traverse(o => { if (o.userData.bill) o.quaternion.copy(camera.quaternion); });
   renderer.render(scene, camera);
 }
@@ -223,6 +265,8 @@ document.getElementById('bar').innerHTML = SHOW.map(i => `<button data-i="${i}">
 document.getElementById('bar').onclick = e => { const b = e.target.closest('button'); if (b) build(+b.dataset.i); };
 if (q.get('shot')) document.body.classList.add('shot');
 if (q.get('view') === 'near') cam = { az: 0.5, pol: 0.82, dist: 40, tx: 3, tz: 6.5 };
+if (q.get('figs')) cam = { az: 0.05, pol: 1.32, dist: 11.5, tx: 0.6, ty: 1.35, tz: 13.4 };
+for (const k of ['az', 'pol', 'dist', 'tx', 'tz']) if (q.get(k)) cam[k] = +q.get(k);
 build(q.get('s') ? Math.max(0, Math.min(STYLES.length - 1, +q.get('s') - 1)) : 4);
 window.READY = true;
 </script>
