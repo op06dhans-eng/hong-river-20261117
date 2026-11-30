@@ -55,7 +55,7 @@ const RED = 0xb3261e, BLUE = 0x1f4e9c;
 const STYLES = [
   { key: 'bronze', name: '甲・錯金銅版', note: '仿戰國中山王墓〈兆域圖〉：青銅版上嵌金絲銀絲。山是金色等高線，河是銀，糧道是金線；兩軍是紅銅與白銀的小像。', bg: 0x0d1412, fog: [0x0d1412, 60, 130], step: 1.15, quant: 0,
     px: (h, x, z, edge, river) => { const n = hash(Math.floor(x * 9), Math.floor(z * 9)) * 0.5 + hash(Math.floor(x * 2.2), Math.floor(z * 2.2)) * 0.5; let c = mix([34, 52, 45], [58, 96, 80], n * 0.75 + Math.min(1, Math.max(0, h) / 6) * 0.25); if (river) c = Math.sin(z * 14 + x * 2) > 0.72 ? [120, 132, 138] : [196, 205, 210]; if (edge) c = river ? [214, 178, 70] : [212, 175, 68]; return c; },
-    road: ['#e3bf55', 5, '#7a5a12'], trail: ['#cfa94a', 1.6, [7, 6]], ring: '#f0d06a', terrain: { type: 'phong', shininess: 22, specular: 0x2e281a },
+    road: ['#e3bf55', 5, '#7a5a12'], trail: ['#fff0b4', 2.6, [8, 6]], ring: '#f0d06a', terrain: { type: 'phong', shininess: 22, specular: 0x2e281a },
     unit: side => ({ type: 'phong', color: side === 'red' ? 0xc0603a : 0xc9d3dc, shininess: 90, specular: 0xfff0c0 }), trim: 0xe9c75a, wood: { type: 'phong', color: 0x9a7a2e, shininess: 60, specular: 0xffe9a0 }, tree: [0x4d7c68, 0x3a6352], amb: [0x8fa59a, 0.55], sun: [0xfff0d0, 1.15, [18, 30, 14]], shadows: false, grain: 0.07, vignette: 0.55 },
   { key: 'paper', name: '乙・紙雕立體書', note: '一層一層的厚紙疊出山與河谷，邊緣有紙的厚度與影子；士兵、糧車是立起來的紙偶。色塊乾淨，手機上最好認。', bg: 0xf3ede2, fog: [0xf3ede2, 70, 140], step: 0.7, quant: 0.7,
     px: (h, x, z, edge, river, lv) => { const P = [[250, 244, 232], [238, 226, 203], [224, 206, 176], [205, 190, 160], [180, 190, 160], [150, 172, 150], [124, 152, 138], [104, 132, 124], [88, 114, 110]]; let c = river ? (Math.abs(x - riverX(z)) < 0.55 ? [120, 176, 204] : [164, 206, 224]) : P[Math.max(0, Math.min(8, lv + 1))]; const t = (hash(Math.floor(x * 20), Math.floor(z * 20)) - 0.5) * 6; c = [c[0] + t, c[1] + t, c[2] + t]; if (edge) c = [c[0] * 0.72, c[1] * 0.72, c[2] * 0.74]; return c; },
@@ -104,13 +104,14 @@ function terrainTexture(S) {
   const stroke = (a, b, col, w, dash) => { ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.lineCap = 'round'; ctx.stroke(); };
   for (const [a, b] of TRAILS) stroke(a, b, S.trail[0], S.trail[1] * u / 8, S.trail[2] ? S.trail[2].map(v => v * u / 8) : null);
   for (const [a, b] of ROADS) { if (S.road[2]) stroke(a, b, S.road[2], (S.road[1] + 2.6) * u / 8); stroke(a, b, S.road[0], S.road[1] * u / 8); }
-  if (S.ring) for (const n in ND) { if (n.endsWith('D') || n.endsWith('C')) continue; ctx.beginPath(); ctx.arc(...P(n), 1.5 * u, 0, 7); ctx.strokeStyle = S.ring; ctx.lineWidth = 0.14 * u; ctx.setLineDash([]); ctx.stroke(); }
+  if (S.key === 'loess') for (const n in ND) { if (n.endsWith('D')) continue; const R0 = (n.endsWith('C') ? 4.1 : 1.7) * u; ctx.setLineDash([]); for (const [c, w] of [['rgba(70,45,10,.8)', 0.5], ['#fff3b0', 0.26]]) { ctx.beginPath(); ctx.arc(...P(n), R0, 0, 7); ctx.strokeStyle = c; ctx.lineWidth = w * u; ctx.stroke(); } }
+  else if (S.ring) for (const n in ND) { if (n.endsWith('D') || n.endsWith('C')) continue; ctx.beginPath(); ctx.arc(...P(n), 1.5 * u, 0, 7); ctx.strokeStyle = S.ring; ctx.lineWidth = 0.14 * u; ctx.setLineDash([]); ctx.stroke(); }
   if (S.cracks) { ctx.setLineDash([]); for (let k = 0; k < 46; k++) { let x = rnd() * W, y = rnd() * Ht, a = rnd() * 6.28; ctx.beginPath(); ctx.moveTo(x, y); for (let s = 0; s < 14; s++) { a += (rnd() - 0.5) * 1.1; x += Math.cos(a) * 18; y += Math.sin(a) * 18; ctx.lineTo(x, y); } ctx.strokeStyle = 'rgba(60,44,32,.35)'; ctx.lineWidth = 1 + rnd(); ctx.stroke(); }
     for (let k = 0; k < 60; k++) { ctx.fillStyle = `rgba(232,220,196,${0.25 + rnd() * 0.3})`; ctx.beginPath(); ctx.ellipse(rnd() * W, rnd() * Ht, 6 + rnd() * 26, 4 + rnd() * 14, rnd() * 3, 0, 7); ctx.fill(); } }
   if (S.mil) {
     ctx.setLineDash([]); ctx.font = `700 ${1.05 * u}px monospace`; ctx.fillStyle = S.gridInk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let gx = -20; gx <= 20; gx += 5) for (const zz of [-23.9, 23.9]) ctx.fillText(String(50 + gx / 5).padStart(2, '0'), (gx / 44 + 0.5) * W, (zz / 62 + 0.5) * Ht);
-    for (let gz = -20; gz <= 20; gz += 5) for (const xx of [-24.2, 24.2]) ctx.fillText(String(30 - gz / 5).padStart(2, '0'), (xx / 44 + 0.5) * W, (gz / 62 + 0.5) * Ht);
+    for (let gx = -20; gx <= 20; gx += 5) for (const zz of [-23.9, 23.9]) ctx.fillText(String(50 + gx / 5).padStart(2, '0'), (gx / WX + 0.5) * W, (zz / WZ + 0.5) * Ht);
+    for (let gz = -20; gz <= 20; gz += 5) for (const xx of [-24.2, 24.2]) ctx.fillText(String(30 - gz / 5).padStart(2, '0'), (xx / WX + 0.5) * W, (gz / WZ + 0.5) * Ht);
     const R = S.key === 'milnight' ? '#ff5a4a' : '#c8322b';
     ctx.save(); ctx.translate(...P('rR1')); ctx.rotate(-Math.PI / 2); ctx.fillStyle = S.key === 'milnight' ? '#ffb347' : '#a0201a'; ctx.font = `800 ${0.82 * u}px sans-serif`; ctx.fillText('主要補給線', 2.9 * u, -1.25 * u); ctx.restore();
   }
@@ -136,7 +137,7 @@ function build(idx) {
   for (let i = 0; i < p.count; i++) { let h = H(p.getX(i), p.getZ(i)); if (S.quant) h = h < -0.12 ? -S.quant : Math.round(h / S.quant) * S.quant; p.setY(i, h); }
   g.computeVertexNormals();
   const tm = mat({ ...S.terrain, color: 0xffffff, flat: S.flat }); tm.map = terrainTexture(S); const ter = new THREE.Mesh(g, tm); ter.receiveShadow = true; scene.add(ter);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(WX, 3, WZ), mat({ ...S.wood, color: S.key === 'paper' ? 0xe6dcc8 : S.key === 'milday' ? 0x4b5a3a : S.key === 'milnight' ? 0x121a17 : S.key === 'bronze' ? 0x1c2a25 : S.key === 'mural' ? 0xb39a72 : 0x9c8256 })); base.position.y = -2.0; scene.add(base);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(WX, 3, WZ), mat({ ...S.wood, color: S.key === 'paper' ? 0xe6dcc8 : S.key === 'milday' ? 0x4b5a3a : S.key === 'milnight' ? 0x121a17 : S.key === 'bronze' ? 0x1c2a25 : S.key === 'mural' ? 0xb39a72 : 0x9c8256 })); base.position.y = -2.6; scene.add(base);
   const Y = (x, z) => { let h = H(x, z); if (S.quant) h = Math.round(h / S.quant) * S.quant; return Math.max(h, 0); };
   const M = { red: mat(S.unit('red')), blue: mat(S.unit('blue')), trim: mat({ ...S.unit('red'), color: S.trim }), wood: mat(S.wood), sack: mat({ ...S.wood, color: S.key === 'bronze' ? 0xe9c75a : 0xe6cf8f }) };
   const put = (m, x, y, z, par) => { m.position.set(x, y, z); m.castShadow = S.shadows; (par || scene).add(m); return m; };
