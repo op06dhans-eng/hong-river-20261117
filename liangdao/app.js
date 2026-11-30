@@ -213,7 +213,7 @@ if (role === 'ref') {
             <button class="btn" data-a="force">${arm === 'force' ? '再按一次確定（沒下令的一方原地不動）' : '不等了，直接結算'}</button>
             ${g.log.length ? '<button class="btn" data-a="replay">重播上一回合</button>' : ''}
             <button class="btn danger" data-a="restart">${arm === 'restart' ? '再按一次確定重新開始' : '重新開始'}</button>
-          </div><p class="sub" style="margin-bottom:0">地圖上紅軍在下、藍軍在上，只有老師看得到全部。雙方送出後，箭頭是他們這一回合的命令。</p></div>`}
+          </div><p class="sub" style="margin-bottom:0"><b>這一頁是老師專用</b>：看得到雙方全部的部隊、糧道和糧倉，請不要給同學看到。要投影給全班看，請開下面的「投影畫面」（那一頁不會洩漏部隊位置和還沒被發現的糧道）。地圖左邊是西（紅軍），右邊是東（藍軍）。雙方送出後，箭頭是他們這一回合的命令。</p></div>`}
       <div class="card"><h2>雙方現況（只有老師看得到）</h2>
         <div class="scroll"><table><tr><th></th><th>兵力</th><th>折損</th><th>存糧（回合）</th><th>糧道</th><th>已斷糧（回合）</th></tr>${row('red')}${row('blue')}</table></div></div>
       ${g.hist.length ? `<div class="card"><h2>逐回合對照</h2>${reviewTable(g)}</div>` : ''}
