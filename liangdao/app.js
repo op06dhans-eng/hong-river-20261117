@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
-import * as R from './rules.js?v=9';
-import { boardSvg, playEvents } from './map.js?v=12';
-import * as B from './bots.js?v=9';
+import * as R from './rules.js?v=10';
+import { boardSvg, playEvents } from './map.js?v=13';
+import * as B from './bots.js?v=10';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -96,27 +96,27 @@ function reviewTable(fin) {
 }
 const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元前 260 年）</h2>
 <p><span class="tagR">紅軍是秦軍</span>，<span class="tagB">藍軍是趙軍</span>。兩軍在長平築壘對峙。趙將廉頗堅壁不出，秦軍攻不下來；趙王嫌他怯戰，改派趙括。趙括一到就出壘進攻。</p>
-<p>秦將白起假裝敗退，把趙軍引到秦軍壁壘前，另外派出兩支奇兵：<b>二萬五千人繞到趙軍背後，五千騎兵插進趙軍與營壘之間</b>，趙軍被切成兩段，糧道斷絕。秦王聽說趙軍糧道已斷，親自到河內，徵發十五歲以上的男子全數趕赴長平，攔截趙國的援軍與糧食。</p>
+<p>秦將白起假裝敗退，把趙軍引到秦軍壁壘前，另外派出兩支奇兵：<b>二萬五千人繞到趙軍背後，五千騎兵插進趙軍與壁壘之間</b>，趙軍被切成兩段，糧道斷絕。秦王聽說趙軍糧道已斷，親自到河內，徵發十五歲以上的男子全數趕赴長平，攔截趙國的援軍與糧食。</p>
 <p>趙軍斷糧四十六天，分四隊輪番突圍都衝不出去，趙括親自率精兵搏戰，中箭身亡，趙軍投降。（《史記．白起王翦列傳》）</p>
 <p><b>對照你們剛才的對局：</b></p>
 <ul class="rep"><li>兩軍堅壁對峙時，正面穿過河谷強攻的代價極高；繞到敵後截斷糧道，是打破僵局的另一條路。</li>
 <li>棋盤是照這一仗的態勢畫的：紅軍壁壘在西、藍軍壁壘在東，中間是丹水河谷；「前哨高地」相當於高平一帶，北路是秦軍左翼二萬五千人繞行的方向，南路是右翼五千騎兵插入的方向，東路是秦王增援軍北上攔截的方向。</li>
-<li>截糧要有條件：敢分兵、有跑得快的騎兵、看得到敵情、營壘還要留夠兵力，免得被對方趁虛而入。</li>
-<li>出壘的部隊最怕背後被抄：趙軍主力就是被五千騎兵隔在壁壘外面，回不了營、拿不到糧。遊戲裡「被孤立」演的就是這件事。</li>
+<li>截糧要有條件：敢分兵、有跑得快的騎兵、看得到敵情、本陣還要留夠兵力，免得被對方趁虛而入。</li>
+<li>出壘的部隊最怕背後被抄：趙軍主力就是被五千騎兵隔在壁壘外面，回不了本陣、拿不到糧。遊戲裡「被孤立」演的就是這件事。</li>
 <li>被截的一方只有兩條路：趁對方還沒築好壘趕快打通糧道，或趁還有力氣突圍。餓了才動手，戰力只剩一半。</li></ul></div>`;
 function rulesHtml(c) {
   return `<ul class="rep">
-  <li><b>部隊</b>：雙方各有步卒 ${c.inf}、騎兵 ${c.cav}，一開始都在營壘。步卒一回合走一格；騎兵一回合可以走兩格。</li>
-  <li><b>地圖</b>：左邊是西、右邊是東。紅軍營壘在西，藍軍營壘在東。兩軍之間有三條路：正面穿過河谷、北路翻山嶺、南路沿河谷南岸（再往東還能繞到藍軍營壘背後）。</li>
-  <li><b>糧道</b>：糧車每一回合從後方糧倉出發，經過糧道上的兩個點進營（地圖上畫成黃色大路）。<b>敵軍只要站在其中一個點上，糧就進不來。</b>兩個點效果一樣，差別在好不好守：緊貼營壘的那一格，守方下一回合就能反擊；離營壘 2 格的那一格，援兵要走 2 回合才到，截糧的一方來得及築壘。</li>
+  <li><b>部隊</b>：雙方各有步卒 ${c.inf}、騎兵 ${c.cav}，一開始都在本陣。步卒一回合走一格；騎兵一回合可以走兩格。</li>
+  <li><b>地圖</b>：左邊是西、右邊是東。紅軍本陣在西，藍軍本陣在東。兩軍之間有三條路：正面穿過河谷、北路翻山嶺、南路沿河谷南岸（再往東還能繞到藍軍本陣背後）。</li>
+  <li><b>糧道</b>：糧車每一回合從後方糧倉出發，經過糧道上的兩個點進本陣（地圖上畫成黃色大路）。<b>敵軍只要站在其中一個點上，糧就進不來。</b>兩個點效果一樣，差別在好不好守：緊貼本陣的那一格，守方下一回合就能反擊；離本陣 2 格的那一格，援兵要走 2 回合才到，截糧的一方來得及築壘。</li>
   <li><b>找糧道</b>：自己的糧道一開始就看得到。<b>敵方的糧道沒有標示</b>，要派兵走到它旁邊那一格、看到糧車經過才會標出來；第 ${c.scout} 回合結束還沒找到，斥候會回報。</li>
   <li><b>存糧</b>夠吃 ${c.stock} 回合。糧道被截，每回合少 1；吃完後全軍<b>挨餓，戰力減半</b>；再斷糧 ${c.starve} 回合全軍潰散。糧道打通就恢復。</li>
-  <li><b>被孤立、糧道不通</b>：一支部隊和自己的營壘之間被敵軍擋住、沒有別的路可以回去，糧就送不到：<b>戰力減半</b>，連續 ${c.iso} 回合沒打通就潰散（棋子上會標「被孤立」）。出擊前先看背後有沒有可能被抄。</li>
+  <li><b>被孤立、糧道不通</b>：一支部隊和自己的本陣之間被敵軍擋住、沒有別的路可以回去，糧就送不到：<b>戰力減半</b>，連續 ${c.iso} 回合沒打通就潰散（棋子上會標「被孤立」）。出擊前先看背後有沒有可能被抄。</li>
   <li><b>交戰</b>：走進有敵軍的點位就開打，比戰力（人數）。多的一方贏；輸的折損一半並敗退。贏的一方如果對手戰力達到自己的一半，也折損 1 個單位。平手時進攻方退回，雙方各折 1。</li>
-  <li><b>有壘 ×${c.fort}</b>：營壘永遠有壘。<b>糧道上的點位</b>（自己的或敵人的都算），原地守滿一回合就築好壘（棋子外面多一圈柵欄）；剛到的部隊沒有壘，棋子旁會標「築壘中」：這時去打它，它還沒有加成。</li>
+  <li><b>有壘 ×${c.fort}</b>：本陣永遠有壘。<b>糧道上的點位</b>（自己的或敵人的都算），原地守滿一回合就築好壘（棋子外面多一圈柵欄）；剛到的部隊沒有壘，棋子旁會標「築壘中」：這時去打它，它還沒有加成。</li>
   <li><b>河谷</b>：站在河谷低處的部隊，以及從河谷往上進攻的部隊，戰力減半；河谷裡也不能築壘。</li>
   <li><b>視野</b>：所有部隊都只看得到<b>相鄰一格</b>：兩軍靠近、遭遇了才看得到彼此。蓋著灰影、打問號的地方看不到。自己的糧道在哪裡被截，一定會知道。</li>
-  <li><b>勝負</b>：攻進對方營壘；或對方斷糧潰散。打滿 ${c.turns} 回合都沒發生，就比<b>誰卡住對方糧道的回合數多</b>；一樣多（或都沒卡到）再比剩下的兵力；兵力也一樣就平手。</li></ul>`;
+  <li><b>勝負</b>：攻進對方本陣；或對方斷糧潰散。打滿 ${c.turns} 回合都沒發生，就比<b>誰卡住對方糧道的回合數多</b>；一樣多（或都沒卡到）再比剩下的兵力；兵力也一樣就平手。</li></ul>`;
 }
 function qrBlock(list = [['red', '紅軍'], ['blue', '藍軍'], ['screen', '投影畫面']], cls = '') {
   const base = location.origin + location.pathname, url = r => `${base}?role=${r}&room=${room}${LQ}`;
@@ -129,7 +129,7 @@ if (!['red', 'blue', 'ref', 'screen'].includes(role) || !room) {
   if (role === 'ref') { location.search = `?role=ref&room=${Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('')}${LQ}`; }
   else {
     app.innerHTML = `<div class="card"><h2>無名之戰（二）</h2>
-    <div class="sub">兩軍隔著河谷築壘對峙。糧食要從後方的糧倉沿著糧道一車一車運進營。派兵繞到敵人後方、站上他的糧道，他就斷糧；自己的糧道也要有人看著。</div>
+    <div class="sub">兩軍隔著河谷築壘對峙。糧食要從後方的糧倉沿著糧道一車一車運進本陣。派兵繞到敵人後方、站上他的糧道，他就斷糧；自己的糧道也要有人看著。</div>
     <p style="margin-bottom:6px"><b>先自己試一局（對電腦）：</b></p>
     <div class="row"><a class="btn" href="?solo=red" style="flex:1;text-align:center;background:var(--red);border-color:var(--red);color:#fff;text-decoration:none">我當紅軍</a>
     <a class="btn" href="?solo=blue" style="flex:1;text-align:center;background:var(--blue);border-color:var(--blue);color:#fff;text-decoration:none">我當藍軍</a></div></div>
@@ -289,7 +289,7 @@ if (role === 'red' || role === 'blue') {
   let v = null, prev = null, orders = [], sel = null, pick = { inf: 0, cav: 0 }, key = '', ordRaw = null, busy = false, tab = 'report', playing = false, firstLoad = true;
   const sent = () => !!(ordRaw && v && ordRaw.gid === v.gid && ordRaw.turn === v.turn);
   const remain = n => { const u = v.mine[n] || { inf: 0, cav: 0 }; let i = u.inf, c = u.cav; for (const o of orders) if (o.from === n) { i -= o.inf; c -= o.cav; } return { inf: i, cav: c }; };
-  const label = n => (R.NODES[n].kind === 'camp' ? (R.NODES[n].own === me ? '我方營壘' : '敵方營壘') : R.nodeName(n));
+  const label = n => (R.NODES[n].kind === 'camp' ? (R.NODES[n].own === me ? '我方本陣' : '敵方本陣') : R.nodeName(n));
   const knows = n => v.status !== 'playing' || (v.known || []).includes(n);
   const reach = () => { if (!sel || pick.inf + pick.cav <= 0) return []; const one = R.ADJ[sel].slice(); if (pick.inf > 0) return one; const two = []; for (const a of one) for (const b of R.ADJ[a]) if (b !== sel && !one.includes(b) && !two.includes(b)) two.push(b); return [...one, ...two]; };
   const pathTo = n => { if (R.ADJ[sel].includes(n)) return [n]; const mids = R.ADJ[sel].filter(a => R.ADJ[a].includes(n)); mids.sort((a, b) => (v.enemy[a] ? 1 : 0) - (v.enemy[b] ? 1 : 0)); return [mids[0], n]; };
@@ -299,10 +299,10 @@ if (role === 'red' || role === 'blue') {
     if (e) { const d = (e.inf + e.cav) * (e.dug ? c.fort : 1) * (R.isFord(n) ? c.ford : 1); notes.push(`有敵軍 ${units(e.inf, e.cav)}${e.dug ? '（有壘）' : ''}，守方戰力約 ${f(d)}；你派去的戰力 ${f(myP)}${R.isFord(sel) ? '（從河谷往上攻減半）' : ''}${v.stock <= 0 ? '（挨餓減半）' : cutOff() ? '（被孤立、挨餓減半）' : ''}：${myP > d ? '打得下來' : '打不下來，會折損一半'}`); warn = myP <= d; }
     else if (!v.see.includes(n)) notes.push('看不到那裡有沒有敵軍');
     if (R.isFord(n)) notes.push('進入河谷：在河谷低處戰力減半');
-    if (n === R.ROAD[foe][1] && knows(n)) notes.push('敵方糧道（緊貼敵營的一格）：站上去敵軍就斷糧。但敵軍下一回合就能出兵反擊，你還來不及築壘');
-    if (n === R.ROAD[foe][0] && knows(n)) notes.push('敵方糧道（離敵營 2 格的一格）：站上去敵軍就斷糧。敵軍援兵要走 2 回合才到，你有時間築壘');
+    if (n === R.ROAD[foe][1] && knows(n)) notes.push('敵方糧道（緊貼敵方本陣的一格）：站上去敵軍就斷糧。但敵軍下一回合就能出兵反擊，你還來不及築壘');
+    if (n === R.ROAD[foe][0] && knows(n)) notes.push('敵方糧道（離敵方本陣 2 格的一格）：站上去敵軍就斷糧。敵軍援兵要走 2 回合才到，你有時間築壘');
     if (R.ROAD[me].includes(n)) notes.push('我方糧道：派兵守在這裡，敵軍就不容易站上來');
-    if (n === R.CAMP[foe]) notes.push('敵方營壘：攻下來就贏了，但守軍有壘 ×' + c.fort);
+    if (n === R.CAMP[foe]) notes.push('敵方本陣：攻下來就贏了，但守軍有壘 ×' + c.fort);
     return { t: notes.join('；'), warn };
   };
   const draw = stage => {
@@ -338,7 +338,7 @@ if (role === 'red' || role === 'blue') {
       h = `${alert}<div class="card"><h2>${r.inf + r.cav > 0 ? `${label(sel)}：這裡還有 ${units(r.inf, r.cav)}${u.dug ? '（有壘）' : ''}` : `${label(sel)}：這裡的部隊都已經下令`}</h2>
         ${r.inf + r.cav > 0 ? `<div class="step"><div class="lab">派出步卒<div class="sub">一回合走一格</div></div><div class="ctl"><button data-p="inf" data-d="-1" ${pick.inf <= 0 ? 'disabled' : ''}>−</button><b>${pick.inf}</b><button data-p="inf" data-d="1" ${pick.inf >= r.inf ? 'disabled' : ''}>＋</button></div></div>
         <div class="step"><div class="lab">派出騎兵<div class="sub">只派騎兵時一回合可走兩格</div></div><div class="ctl"><button data-p="cav" data-d="-1" ${pick.cav <= 0 ? 'disabled' : ''}>−</button><b>${pick.cav}</b><button data-p="cav" data-d="1" ${pick.cav >= r.cav ? 'disabled' : ''}>＋</button></div></div>
-        ${pick.inf + pick.cav <= 0 ? '<div class="hint">先用 ＋ 選要派幾個，再選目的地。不派的就留在原地駐守。</div>' : `<div class="hint ${sel === R.CAMP[me] && leftAfter <= 0 ? 'bad' : ''}">${sel === R.CAMP[me] && leftAfter <= 0 ? '營壘會沒有人守——敵軍一進來就輸了！' : `派出 ${units(pick.inf, pick.cav)}，這裡留下 ${leftAfter} 個單位。`}<b>點地圖上發亮的點位</b>，或按下面的目的地：</div>
+        ${pick.inf + pick.cav <= 0 ? '<div class="hint">先用 ＋ 選要派幾個，再選目的地。不派的就留在原地駐守。</div>' : `<div class="hint ${sel === R.CAMP[me] && leftAfter <= 0 ? 'bad' : ''}">${sel === R.CAMP[me] && leftAfter <= 0 ? '本陣會沒有人守——敵軍一進來就輸了！' : `派出 ${units(pick.inf, pick.cav)}，這裡留下 ${leftAfter} 個單位。`}<b>點地圖上發亮的點位</b>，或按下面的目的地：</div>
           ${tg.map(n => { const d = destNote(n); return `<button class="dest ${d.warn ? 'warn' : ''}" data-go="${n}">→ ${label(n)}${R.ADJ[sel].includes(n) ? '' : '（騎兵走兩格）'}${d.t ? `<small>${esc(d.t)}</small>` : ''}</button>`; }).join('')}`}` : '<div class="sub">地圖上半透明的棋子，就是他們這一回合要去的地方。想改的話，按下面的「取消」，部隊會回到這裡，再重新下令。</div>'}
         ${mine.length ? `<ul class="olist">${mine.map(([o, i]) => `<li><span>→ ${o.path.map(label).join(' → ')}：${units(o.inf, o.cav)}</span><button data-del="${i}">取消</button></li>`).join('')}</ul>` : ''}
         <button class="btn" data-a="unsel" style="margin-top:10px;width:100%">好了，看別的地方</button></div>`;
@@ -350,7 +350,7 @@ if (role === 'red' || role === 'blue') {
       else if (v.lastTurn) h = `${alert}<div class="card"><h2>第 ${v.lastTurn} 回合戰報</h2>${repList(noMoves(v.report))}<div class="row" style="margin-top:8px"><button class="btn" data-a="replay">在地圖上重播</button></div><div class="hint" style="margin-top:10px">接著下第 ${v.turn} 回合的命令：<b>點地圖上自己的部隊</b>。</div></div>
         ${v.history.length > 1 ? `<details><summary>先前各回合戰報</summary>${[...v.history].reverse().slice(1).map(x => `<div><b>第 ${x.turn} 回合</b>${repList(x.lines)}</div>`).join('')}</details>` : ''}`;
       else h = `<div class="card"><h2>你是${SN[me]}：三句話看懂</h2><ul class="rep">
-        <li><b>${me === 'red' ? '左邊（西）是我方，右邊（東）是敵方。' : '右邊（東）是我方，左邊（西）是敵方。'}</b>部隊都在營壘裡。糧車每一回合從${me === 'red' ? '南邊' : '東北邊'}的糧倉，沿著那條黃色大路（糧道）運進營。<b>敵方的糧道在哪裡，地圖上沒有標</b>：派兵走到它旁邊那一格，看到糧車經過，那條路才會標出來。</li>
+        <li><b>${me === 'red' ? '左邊（西）是我方，右邊（東）是敵方。' : '右邊（東）是我方，左邊（西）是敵方。'}</b>部隊都在本陣裡。糧車每一回合從${me === 'red' ? '南邊' : '東北邊'}的糧倉，沿著那條黃色大路（糧道）運進本陣。<b>敵方的糧道在哪裡，地圖上沒有標</b>：派兵走到它旁邊那一格，看到糧車經過，那條路才會標出來。</li>
         <li><b>敵軍站上你的糧道，你就斷糧。</b>存糧只夠 ${c.stock} 回合；吃完全軍戰力減半，再 ${c.starve} 回合就潰散。反過來，你也可以派兵走北路或南路繞過去，站上敵人的糧道。</li>
         <li><b>點自己的部隊，選要派幾個，再點要去的地方。</b>步卒一回合走一格，騎兵走兩格。走進有敵軍的點位就開打，人多的贏；守在壘裡的戰力加倍，站在河谷低處的減半。</li></ul>
         <div class="hint">灰影加問號＝看不到的地方。下好命令按最下面「送出」。</div></div>`;

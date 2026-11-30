@@ -1,5 +1,5 @@
 // 棋盤地圖：左西右東、上北下南，雙方看到的方向相同。部隊是棋子，站在點位上。
-import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=9';
+import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=10';
 const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -52,7 +52,7 @@ export function boardSvg(o) {
     else if (k === 'hill' || !kn(n)) s += `<circle cx="${x}" cy="${y}" r="19" fill="#cdd7ad" stroke="#7d9063" stroke-width="2.2"/>`;
     else s += `<circle cx="${x}" cy="${y}" r="19" fill="#ecdcae" stroke="#8a6a3a" stroke-width="2.2"/>`;
     const [lx, ly, la] = NODES[n].lab;
-    s += text(x + lx, y + ly, k === 'camp' ? nm(own) + '營壘' : NODES[n].name, { anchor: la, bold: k === 'camp', fill: k === 'camp' ? c : undefined });
+    s += text(x + lx, y + ly, k === 'camp' ? nm(own) + '本陣' : NODES[n].name, { anchor: la, bold: k === 'camp', fill: k === 'camp' ? c : undefined });
   }
   // 看不到的地方
   if (o.see) for (const n in NODES) if (!o.see.has(n)) { const [x, y] = P(n); s += `<circle cx="${x}" cy="${y}" r="27" fill="#3b4252" opacity=".28"/><text x="${x}" y="${y + 5}" font-size="15" text-anchor="middle" fill="#fff" opacity=".85" font-weight="700">？</text>`; }
@@ -111,7 +111,7 @@ export async function playEvents(box, steps, cap, ctl, draw) {
         const g = add(cartG(0, 0, 1.25));
         for (let j = 0; j < stop && !ctl.stop; j++) await tween(420, k => g.setAttribute('transform', `translate(${(chain[j][0] + (chain[j + 1][0] - chain[j][0]) * k * (j + 1 === stop && !m.open ? .62 : 1)).toFixed(1)},${(chain[j][1] + (chain[j + 1][1] - chain[j][1]) * k * (j + 1 === stop && !m.open ? .62 : 1)).toFixed(1)})`), ctl);
         svgOf().querySelectorAll('.cutpill').forEach(el => el.remove());   // 演出字幕會寫同一件事，先拿掉靜態標籤免得疊字
-        if (m.open) burst(CAMP[sd], '糧車進營', '#1d7a46', 40); else burst(m.at, m.starve ? `斷糧第 ${m.starve} 回合` : `糧車被攔下，存糧剩 ${m.stock}`, '#a01414', (SUPPOS[m.at] || [0, 34])[1], (SUPPOS[m.at] || [0, 34])[0]);
+        if (m.open) burst(CAMP[sd], '糧車進本陣', '#1d7a46', 40); else burst(m.at, m.starve ? `斷糧第 ${m.starve} 回合` : `糧車被攔下，存糧剩 ${m.stock}`, '#a01414', (SUPPOS[m.at] || [0, 34])[1], (SUPPOS[m.at] || [0, 34])[0]);
       }
     }
     await ctl.wait(1400 + Math.min(2800, st.t.length * 36));

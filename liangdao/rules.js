@@ -1,28 +1,28 @@
 // 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
-// 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→營壘」這條糧道運上來。
+// 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→本陣」這條糧道運上來。
 // 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
-export const VERSION = 9;
+export const VERSION = 10;
 export const DEFAULTS = {
   inf: 8, cav: 2,      // 步卒、騎兵（單位數）
   turns: 10,           // 回合上限
-  stock: 2,            // 營中存糧（回合），也是上限
+  stock: 2,            // 本陣存糧（回合），也是上限
   starve: 3,           // 斷糧後再撐幾回合就潰散
-  fort: 2,             // 有壘可守（營壘，或原地駐守滿一回合）的防守倍數
+  fort: 2,             // 有壘可守（本陣，或原地駐守滿一回合）的防守倍數
   ford: 0.5,           // 人在河谷裡（低處）的戰力
   hungry: 0.5,         // 斷糧時的戰力
   sightInf: 1, sightCav: 1,   // 只看得到相鄰一格：兩軍靠近（遭遇）才看得到彼此
   scout: 3,            // 第幾回合結束時，還沒找到敵方糧道的一方會收到斥候回報
-  iso: 3,              // 被敵軍隔開（回不了營壘）幾回合就潰散
+  iso: 3,              // 被敵軍隔開（回不了本陣）幾回合就潰散
 };
 const N = (own, kind, x, y, name, lab) => ({ own, kind, x, y, name, lab });
 // 棋盤依《中國歷代戰爭史》附圖六十五的態勢配置：紅軍壁壘在西、藍軍壁壘在東，中間隔著河谷；
-// 北路繞山嶺通到藍軍背後的糧道遠段，南路沿河谷南岸通到藍營前緣，東路從藍軍壁壘東側繞到糧道遠段。
+// 北路繞山嶺通到藍軍背後的糧道遠段，南路沿河谷南岸通到藍軍陣前，東路從藍軍壁壘東側繞到糧道遠段。
 // 紅軍的糧從南邊來，藍軍的糧從東北來。座標：左西右東、上北下南（畫布 460×440）。lab＝地名標籤相對位置。
 export const BOARD = { w: 460, h: 440, depot: { red: [118, 424], blue: [424, 14] } };
 export const NODES = {
-  rC: N('red', 'camp', 66, 250, '紅軍營壘', [10, 44, 'end']), rR2: N('red', 'road2', 88, 322, '南谷口', [-25, 4, 'end']), rR1: N('red', 'road1', 102, 384, '南山道', [26, 4, 'start']),
-  bC: N('blue', 'camp', 360, 166, '藍軍營壘', [0, 42, 'middle']), bR2: N('blue', 'road2', 360, 98, '東北谷口', [-20, 22, 'end']), bR1: N('blue', 'road1', 380, 38, '東北山道', [-26, 4, 'end']),
-  gp: N(null, 'hill', 150, 214, '前哨高地', [0, 34, 'middle']), dv: N(null, 'ford', 226, 206, '河谷', [0, -22, 'middle']), bq: N(null, 'hill', 296, 190, '藍營前緣', [0, 34, 'middle']),
+  rC: N('red', 'camp', 66, 250, '紅軍本陣', [10, 44, 'end']), rR2: N('red', 'road2', 88, 322, '南谷口', [-25, 4, 'end']), rR1: N('red', 'road1', 102, 384, '南山道', [26, 4, 'start']),
+  bC: N('blue', 'camp', 360, 166, '藍軍本陣', [0, 42, 'middle']), bR2: N('blue', 'road2', 360, 98, '東北谷口', [-20, 22, 'end']), bR1: N('blue', 'road1', 380, 38, '東北山道', [-26, 4, 'end']),
+  gp: N(null, 'hill', 150, 214, '前哨高地', [0, 34, 'middle']), dv: N(null, 'ford', 226, 206, '河谷', [0, -22, 'middle']), bq: N(null, 'hill', 296, 190, '藍軍陣前', [0, 34, 'middle']),
   lw: N(null, 'hill', 58, 128, '西北坡', [0, -26, 'middle']), nw: N(null, 'hill', 150, 64, '北嶺西段', [0, -26, 'middle']), ne: N(null, 'hill', 258, 56, '北嶺東段', [0, -26, 'middle']),
   rw: N(null, 'hill', 190, 334, '南坡', [0, 34, 'middle']), ds: N(null, 'hill', 274, 292, '河谷南岸', [0, 34, 'middle']), em: N(null, 'hill', 350, 322, '東山道', [0, 34, 'middle']), er: N(null, 'hill', 418, 214, '東嶺', [0, 34, 'middle']),
 };
@@ -52,7 +52,7 @@ export function newGame(opts = {}) {
     stock: { red: cfg.stock, blue: cfg.stock }, starve: { red: 0, blue: 0 }, cut: { red: null, blue: null }, cutTurns: { red: 0, blue: 0 }, known: { red: [], blue: [] }, pub: { red: false, blue: false }, iso: { red: {}, blue: {} }, lost: { red: 0, blue: 0 }, firstCut: null, log: [], hist: [], revealed: false };
 }
 export const hasDug = (g, s, n) => !isFord(n) && (n === CAMP[s] || !!g.dug[s][n]);
-// 某一方在點位 n 的部隊，能不能不經過敵軍走回自己的營壘（或走到緊鄰糧倉的糧道遠段）；不能就是「被孤立」
+// 某一方在點位 n 的部隊，能不能不經過敵軍走回自己的本陣（或走到緊鄰糧倉的糧道遠段）；不能就是「被孤立」
 export function linked(g, s, n) {
   const e = other(s), blocked = m => cnt(g.u[e][m]) > 0, goal = m => m === CAMP[s] || m === ROAD[s][0];
   if (goal(n)) return true; const seen = new Set([n]), q = [n];
@@ -182,7 +182,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
   const sight1 = { red: sightOf(g, 'red'), blue: sightOf(g, 'blue') };
   if (!lean) { const mvs = []; for (const x of groups) for (const [a, b, i, c] of x.moves) { const e = other(x.side), seen = sight0[e].has(a) || sight1[e].has(b);
     mvs.push({ t: `${sideName(x.side)}（${ustr(i, c)}）從${nodeName(a)}移動到${nodeName(b)}。`, vis: seen ? 'all' : x.side, m: { k: 'move', side: x.side, from: a, to: b, inf: i, cav: c } }); } lines.unshift(...mvs); }
-  // 被孤立：回營壘的路全被敵軍擋住的部隊拿不到糧；連續滿 cfg.iso 回合就潰散
+  // 被孤立：回本陣的路全被敵軍擋住的部隊拿不到糧；連續滿 cfg.iso 回合就潰散
   { const old = g.iso || { red: {}, blue: {} }, now = { red: {}, blue: {} };
     for (const s of S) for (const n of Object.keys(g.u[s])) {
       if (linked(g, s, n)) continue;
@@ -190,7 +190,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
       for (const x of groups) if (x.side === s && (x.at === n || x.from === n)) t = Math.max(t, old[s][x.from] || 0);
       t++; const u = g.u[s][n];
       if (t >= cfg.iso) { g.lost[s] += cnt(u); say(`${sideName(s)}在${nodeName(n)}的部隊（${ustr(u.inf, u.cav)}）被孤立、糧道不通 ${cfg.iso} 回合，糧盡潰散。`, 'all', { k: 'rout', side: s, node: n }); delete g.u[s][n]; }
-      else { now[s][n] = t; say(`${sideName(s)}在${nodeName(n)}的部隊（${ustr(u.inf, u.cav)}）被孤立：回營壘的路被敵軍擋住，糧道不通，戰力減半（已 ${t} 回合，滿 ${cfg.iso} 回合就潰散）。`, sightOf(g, other(s)).has(n) ? 'all' : s, { k: 'iso', side: s, node: n, t }); }
+      else { now[s][n] = t; say(`${sideName(s)}在${nodeName(n)}的部隊（${ustr(u.inf, u.cav)}）被孤立：回本陣的路被敵軍擋住，糧道不通，戰力減半（已 ${t} 回合，滿 ${cfg.iso} 回合就潰散）。`, sightOf(g, other(s)).has(n) ? 'all' : s, { k: 'iso', side: s, node: n, t }); }
     }
     g.iso = now; }
   // 築壘（只有糧道上的點位能築）：這一回合有人留在原地沒動，下一回合起有壘可守
@@ -203,22 +203,22 @@ export function resolveTurn(prev, ordersIn, lean = false) {
     if (at) {
       g.cutTurns[s]++;
       if (!g.firstCut) g.firstCut = { side: e, turn: g.turn }; else if (g.firstCut.turn === g.turn && g.firstCut.side !== e) g.firstCut.side = 'both';
-      if (g.stock[s] > 0) { g.stock[s]--; say(`${sideName(s)}的糧車在${nodeName(at)}被${sideName(e)}攔下，這一回合沒有糧運到。${g.stock[s] > 0 ? `營中存糧只剩 ${g.stock[s]} 回合。` : `營中存糧吃完了，下一回合起全軍挨餓，戰力減半。`}`, 'all', { k: 'supply', side: s, open: false, at, stock: g.stock[s] }); }
+      if (g.stock[s] > 0) { g.stock[s]--; say(`${sideName(s)}的糧車在${nodeName(at)}被${sideName(e)}攔下，這一回合沒有糧運到。${g.stock[s] > 0 ? `本陣存糧只剩 ${g.stock[s]} 回合。` : `本陣存糧吃完了，下一回合起全軍挨餓，戰力減半。`}`, 'all', { k: 'supply', side: s, open: false, at, stock: g.stock[s] }); }
       else { g.starve[s]++; say(`${sideName(s)}糧道仍被截在${nodeName(at)}，已經斷糧 ${g.starve[s]} 回合${g.starve[s] < cfg.starve ? `（再 ${cfg.starve - g.starve[s]} 回合就撐不住）` : ''}。`, 'all', { k: 'supply', side: s, open: false, at, starve: g.starve[s] }); }
     } else {
       const was = g.stock[s]; g.stock[s] = Math.min(cfg.stock, g.stock[s] + 1); g.starve[s] = 0;
-      say(was <= 0 ? `${sideName(s)}糧道打通了，糧車進營，不再挨餓。` : `${sideName(s)}糧車平安進營。`, was <= 0 ? 'all' : s, { k: 'supply', side: s, open: true });
+      say(was <= 0 ? `${sideName(s)}糧道打通了，糧車進本陣，不再挨餓。` : `${sideName(s)}糧車平安進本陣。`, was <= 0 ? 'all' : s, { k: 'supply', side: s, open: true });
     }
   }
   // 敵方的糧道一開始不標示：部隊看得到那個點（看到糧車經過）、或截到了，才算發現；第 cfg.scout 回合結束還沒找齊，斥候回報
   for (const s of S) { const e = other(s), K = new Set(g.known[s]), see = sightOf(g, s);
     for (const n of ROAD[e]) if (see.has(n)) K.add(n);
     if (g.cut[e]) { ROAD[e].forEach(n => K.add(n)); g.pub[e] = true; }
-    if (g.turn >= cfg.scout && K.size < 2) { ROAD[e].forEach(n => K.add(n)); say(`${sideName(s)}斥候回報：${sideName(e)}的糧車經過${nodeName(ROAD[e][0])}、${nodeName(ROAD[e][1])}進營。`, s, { k: 'scout', side: s }); }
+    if (g.turn >= cfg.scout && K.size < 2) { ROAD[e].forEach(n => K.add(n)); say(`${sideName(s)}斥候回報：${sideName(e)}的糧車經過${nodeName(ROAD[e][0])}、${nodeName(ROAD[e][1])}進本陣。`, s, { k: 'scout', side: s }); }
     g.known[s] = [...K]; }
   const left = s => Object.values(g.u[s]).reduce((t, u) => t + cnt(u), 0);
   const dead = s => capt(s) || g.starve[s] >= cfg.starve || left(s) <= 0;
-  const reason = s => (capt(s) ? `${sideName(s)}營壘失守` : left(s) <= 0 ? `${sideName(s)}全軍覆沒` : `${sideName(s)}斷糧 ${cfg.starve} 回合，全軍潰散`);
+  const reason = s => (capt(s) ? `${sideName(s)}本陣失守` : left(s) <= 0 ? `${sideName(s)}全軍覆沒` : `${sideName(s)}斷糧 ${cfg.starve} 回合，全軍潰散`);
   if (dead('red') && dead('blue')) { g.status = 'draw'; g.how = 'both'; g.result = `${reason('red')}，${reason('blue')}，兩敗俱傷。`; }
   else if (dead('red') || dead('blue')) { const l = dead('red') ? 'red' : 'blue'; g.status = other(l) + '_win'; g.how = capt(l) ? 'camp' : left(l) <= 0 ? 'wiped' : 'starve'; g.result = `${reason(l)}，${sideName(other(l))}勝。`; }
   else if (g.turn >= cfg.turns) {
