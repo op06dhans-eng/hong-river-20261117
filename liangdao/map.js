@@ -1,11 +1,11 @@
 // 棋盤地圖：左西右東、上北下南，雙方看到的方向相同。部隊是棋子，站在點位上。
-import { NODES, EDGES, ROAD, CAMP, BOARD, other } from './rules.js?v=8';
+import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=9';
 const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const pos = n => { const p = NODES[n]; return [p.x, p.y]; };
 const CUTPOS = { rR2: [0, 34], rR1: [0, 34], bR2: [72, -2], bR1: [0, 34] }, SUPPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [0, -32], bR1: [0, 34] };
-// 棋子旁的小標籤（築壘中／被隔開）放哪裡：地名在上方的點位放下面，其餘放上面；糧道附近另外錯開
+// 棋子旁的小標籤（築壘中／被孤立）放哪裡：地名在上方的點位放下面，其餘放上面；糧道附近另外錯開
 const TAGPOS = n => ({ rR2: [46, -20], rR1: [48, -18], bR2: [-46, -18], bR1: [46, -6] }[n] || (NODES[n].lab[1] < 0 ? [0, 27] : [0, -25]));   // 「糧道被截」標籤與糧車演出字幕的位置
 const man = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><line x1="4" y1="-12" x2="4" y2="6" stroke="${c}" stroke-width="1.2"/><circle cx="0" cy="-7" r="3" fill="${c}"/><path d="M-3.6 6 L-2.6 -3.6 L2.6 -3.6 L3.6 6 Z" fill="${c}"/></g>`;
 const horse = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M-4.2 3 L-4.8 8 M-1.6 3.6 L-1.6 8 M2 3.6 L2 8 M4.6 3 L5.2 8" stroke="${c}" stroke-width="1.5"/><ellipse cx="0" cy="1" rx="6.8" ry="3.5" fill="${c}"/><path d="M4.6 -0.6 L8.8 -6.2 L11 -4.4 L7.6 0.8 Z" fill="${c}"/><circle cx="-0.6" cy="-6.6" r="2.6" fill="${c}"/><path d="M-2.6 -4 L1.4 -4 L1.9 0 L-3 0 Z" fill="${c}"/></g>`;
@@ -70,7 +70,7 @@ export function boardSvg(o) {
   // 已經下令要走的部隊，不再畫在原地：原地只畫留下來的，目的地另外畫一個半透明的棋子（見下面的命令箭頭）
   const out = { red: {}, blue: {} }, occ = {}; for (const od of o.orders || []) { const t = (out[od.side][od.from] ||= { inf: 0, cav: 0 }); t.inf += od.inf; t.cav += od.cav; }
   for (const sd of ['red', 'blue']) for (const n in (o.units[sd] || {})) { const u0 = o.units[sd][n]; if (!u0 || u0.inf + u0.cav <= 0) continue; const m = out[sd][n] || { inf: 0, cav: 0 }, u = { ...u0, inf: Math.max(0, u0.inf - m.inf), cav: Math.max(0, u0.cav - m.cav) }; if (u.inf + u.cav <= 0) continue; occ[n] = 1; const [x, y] = P(n); s += chip(x, y, sd, u.inf, u.cav, u.dug && NODES[n].kind !== 'camp'); const [tx, ty] = TAGPOS(n), k = NODES[n].kind;
-    if (u.iso) s += pill(x + tx, y + ty, '被隔開', '#52606d', 'lab bldtag'); else if (!u.dug && k !== 'camp' && k !== 'ford' && o.tags !== false) s += pill(x + tx, y + ty, '築壘中', '#8a6a3a', 'lab bldtag'); }
+    if (u.iso) s += pill(x + tx, y + ty, '被孤立', '#52606d', 'lab bldtag'); else if (!u.dug && ONROAD(n) && o.tags !== false) s += pill(x + tx, y + ty, '築壘中', '#8a6a3a', 'lab bldtag'); }
   // 命令箭頭
   for (const od of o.orders || []) { let a = od.from; for (const b of od.path) { const [x1, y1] = P(a), [x2, y2] = P(b), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d, off = od.side === 'red' ? 5 : -5;
       s += `<line x1="${(x1 + ux * 22 - uy * off).toFixed(1)}" y1="${(y1 + uy * 22 + ux * off).toFixed(1)}" x2="${(x2 - ux * 27 - uy * off).toFixed(1)}" y2="${(y2 - uy * 27 + ux * off).toFixed(1)}" stroke="${C[od.side]}" stroke-width="4.5" stroke-linecap="round" marker-end="url(#ah-${od.side})" opacity=".95"/>`; a = b; }
@@ -85,7 +85,7 @@ function tween(ms, fn, ctl) { return new Promise(res => { const t0 = performance
 // steps：[{ t:字幕, items:[戰報的 m] }]；draw(stage)：重畫地圖（'before'＝這一回合開始時，'after'＝結束時）
 export async function playEvents(box, steps, cap, ctl, draw) {
   const svgOf = () => box.querySelector('svg'), add = html => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = html; svgOf().querySelector('#fx').appendChild(g); return g; };
-  const burst = (n, t, fill, dy = -34, dx = 0) => { const [x, y] = pos(n); return add(`<g class="burst"><circle cx="${x}" cy="${y}" r="30" fill="${fill}" opacity=".28"/>${pill(x + dx, y + dy, t, fill)}</g>`); };
+  const burst = (n, t, fill, dy = -34, dx = 0, big = 1) => { const [x, y] = pos(n), py = Math.max(20, y + dy - (big > 1 ? 4 : 0)), px = Math.max(60, Math.min(W - 60, x + dx)); return add(`<g class="burst"><circle cx="${x}" cy="${y}" r="30" fill="${fill}" opacity=".28"/><g transform="translate(${px},${py}) scale(${big}) translate(${-px},${-py})">${pill(px, py, t, fill)}</g></g>`); };
   const draw0 = draw; draw = st => { draw0(st); svgOf().querySelectorAll('.bldtag').forEach(el => el.remove()); };   // 演出時不顯示棋子旁的小標籤，免得和字幕疊在一起
   let stage = 'before'; draw(stage);
   for (let i = 0; i < steps.length && !ctl.stop; i++) {
@@ -100,11 +100,12 @@ export async function playEvents(box, steps, cap, ctl, draw) {
     }
     if (stage !== 'after' && !st.keepBefore) { stage = 'after'; draw(stage); }
     for (const m of st.items) {
-      if (m.k === 'battle') burst(m.node, m.win ? (m.win === m.att ? '攻下！' : m.att ? '守住了' : `${m.win === 'red' ? '紅軍' : '藍軍'}占住`) : '勢均力敵', '#a01414');
-      else if (m.k === 'clash') { burst(m.a, '遭遇戰', '#a01414'); burst(m.b, '遭遇戰', '#a01414'); }
+      const lossT = m.loss ? [m.loss.red ? `紅軍 −${m.loss.red}` : '', m.loss.blue ? `藍軍 −${m.loss.blue}` : ''].filter(Boolean).join('　') : '';   // 交戰：誰勝（用勝方的顏色）、各折損多少
+      if (m.k === 'battle') { burst(m.node, m.v || '交戰', m.win ? C[m.win] : '#52606d', -34, 0, 1.45); if (lossT) burst(m.node, lossT, '#2e3440', 36); }
+      else if (m.k === 'clash') { burst(m.a, m.v || '遭遇戰', m.win ? C[m.win] : '#52606d', -34, 0, 1.45); burst(m.b, '遭遇戰', '#52606d'); if (lossT) burst(m.a, lossT, '#2e3440', 36); }
       else if (m.k === 'rout') burst(m.node, '潰散', '#52606d', 34);
       else if (m.k === 'retreat') burst(m.to, '敗兵退到這裡', '#52606d', 34);
-      else if (m.k === 'iso') burst(m.node, `被隔開第 ${m.t} 回合`, '#52606d', 34);
+      else if (m.k === 'iso') burst(m.node, `被孤立第 ${m.t} 回合`, '#52606d', 34);
       else if (m.k === 'supply') {
         const sd = m.side, bottom = B(), chain = [DEPOT[sd], pos(ROAD[sd][0]), pos(ROAD[sd][1]), pos(CAMP[sd])], stop = m.open ? 3 : (m.at === ROAD[sd][0] ? 1 : 2);
         const g = add(cartG(0, 0, 1.25));

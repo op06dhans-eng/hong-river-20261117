@@ -10,7 +10,7 @@ const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
 // 3 強攻營壘：8 步卒打 8 步卒 2 騎兵（有壘 ×2＝20），攻不下、折損一半、退回
 { let g = R.newGame(); for (const [a, b] of [['rC', 'gp'], ['gp', 'dv'], ['dv', 'bq']]) g = step(g, [mv(a, b, 8, 0)]); g = step(g, [mv('bq', 'bC', 8, 0)]); ok(g.u.red.bq?.inf === 4 && g.u.blue.bC.inf === 8 && g.lost.red === 4 && g.status === 'playing', '3 強攻失利'); }
 // 4 剛到的部隊沒有壘；留滿一回合才有
-{ let g = R.newGame(); g = step(g, [mv('rC', 'lw', 2, 0)]); ok(!R.hasDug(g, 'red', 'lw'), '4 剛到無壘'); g = step(g); ok(R.hasDug(g, 'red', 'lw'), '4 留一回合有壘'); ok(R.hasDug(g, 'red', 'rC'), '4 營壘永遠有壘'); }
+{ let g = R.newGame(); g = step(g, [mv('rC', 'lw', 2, 0), mv('rC', 'rR2', 2, 0)]); ok(!R.hasDug(g, 'red', 'rR2'), '4 剛到無壘'); g = step(g); ok(R.hasDug(g, 'red', 'rR2') && !R.hasDug(g, 'red', 'lw'), '4 糧道上留一回合有壘，其他地方不能築壘'); ok(R.hasDug(g, 'red', 'rC'), '4 營壘永遠有壘'); }
 // 5 河谷裡的部隊戰力減半：3 步卒打河谷裡的 4 步卒（4×0.5＝2），打贏
 { let g = R.newGame(); g = step(g, [mv('rC', 'gp', 4, 0)], [mv('bC', 'bq', 3, 0)]); g = step(g, [mv('gp', 'dv', 4, 0)]); g = step(g, [], [mv('bq', 'dv', 3, 0)]);
   ok(g.u.blue.dv?.inf === 2 && g.u.red.gp?.inf === 2 && g.lost.red === 2 && g.lost.blue === 1, '5 擊敵於河谷'); ok(!R.hasDug(g, 'blue', 'dv'), '5 河谷不能築壘'); }
@@ -20,7 +20,7 @@ const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
 // 7 攻下空虛的營壘即勝
 { let g = R.newGame(); for (const [a, b] of [['rC', 'gp'], ['gp', 'dv']]) g = step(g, [mv(a, b, 8, 0)]); g = step(g, [mv('dv', 'bq', 8, 0)], [mv('bC', 'bR2', 8, 2)]); g = step(g, [mv('bq', 'bC', 8, 0)]); ok(g.status === 'red_win' && g.how === 'camp', '7 奪營'); }
 // 8 視野：步卒看一格、騎兵看兩格；看不到的敵軍不在畫面資料裡
-{ let g = R.newGame(); g = step(g, [mv('rC', 'gp', 2, 0)], [mv('bC', 'bq', 0, 2)]); let v = R.viewFor(g, 'red'); ok(!v.enemy.bq && !v.enemy.bC, '8 紅軍看不到藍營前緣的敵騎'); v = R.viewFor(g, 'blue'); ok(v.enemy.gp && !v.enemy.rC, '8 藍軍騎兵看兩格'); }
+{ let g = R.newGame(); g = step(g, [mv('rC', 'gp', 2, 0)], [mv('bC', 'bq', 0, 2)]); let v = R.viewFor(g, 'red'); ok(!v.enemy.bq && !v.enemy.bC, '8 隔兩格看不到'); v = R.viewFor(g, 'blue'); ok(!v.enemy.gp && !v.enemy.rC, '8 騎兵也只看一格'); g = step(g, [], [mv('bC', 'bq', 1, 0), mv('bq', 'dv', 0, 2)]); ok(R.viewFor(g, 'red').enemy.dv && R.viewFor(g, 'blue').enemy.gp && !R.viewFor(g, 'red').enemy.bq, '8 相鄰才互相看得到'); }
 // 9 事先派兵守在糧道近段，敵騎一到遠段就反擊：打得通，存糧回升；敗兵退到最近的空點
 { let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)], [mv('bC', 'bR2', 4, 0)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(g.cut.blue === 'bR1' && g.stock.blue === 1, '9 被截'); g = step(g, [], [mv('bR2', 'bR1', 4, 0)]);
   ok(!g.u.red.bR1 && g.u.red.ne?.cav === 1 && g.u.blue.bR1?.inf === 3 && g.cut.blue === null, '9 打通糧道'); ok(g.stock.blue === 2 && g.starve.blue === 0, '9 存糧回升'); }
@@ -44,7 +44,7 @@ const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
   g = R.newGame(); g = step(g, [mv('rC', 'gp', 2, 0)], [mv('bC', 'bq', 3, 0)]); g = step(g, [mv('gp', 'dv', 2, 0)]); g = step(g, [], [mv('bq', 'dv', 3, 0)]); while (g.status === 'playing') g = step(g, [], []);
   ok(g.how === 'time' && g.status === 'blue_win' && g.result.includes('改比剩下的兵力'), '14 比兵力'); }
 // 15 敵方糧道一開始不標示：騎兵看兩格，看到就算發現；截到就整條都知道；第 3 回合結束還沒找到，斥候回報
-{ let g = R.newGame(); ok(R.viewFor(g, 'red').known.length === 0 && g.known.blue.length === 0, '15 開局不知道'); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); ok(g.known.red.includes('bR1') && g.known.blue.length === 0, '15 騎兵看到遠處的糧車');
+{ let g = R.newGame(); ok(R.viewFor(g, 'red').known.length === 0 && g.known.blue.length === 0, '15 開局不知道'); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); ok(g.known.red.length === 0 && g.known.blue.length === 0, '15 隔兩格還看不到糧車');
   g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(g.known.red.length === 2 && g.pub.blue && !g.pub.red, '15 截到就知道整條'); g = step(g); ok(g.known.blue.length === 2 && g.log.at(-1).lines.some(l => l.vis === 'blue' && l.m && l.m.k === 'scout'), '15 斥候回報只給自己看'); }
 // 隨機對局
 let seed = 3; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, pick = a => a[Math.floor(rnd() * a.length)];
