@@ -2,15 +2,15 @@ import * as R from './rules.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('✗', m); } };
 const mv = (from, path, inf, cav = 0) => ({ from, path: [].concat(path), inf, cav });
 const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
-// 1 騎兵兩旬走北路繞到敵後，敵糧道被截
-{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); ok(g.u.red.nw?.cav === 2, '1 騎兵一旬走兩格'); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]);
-  ok(g.u.red.bR1?.cav === 2 && g.cut.blue === 'bR1' && g.stock.blue === 1 && g.firstCut.side === 'red', '1 截斷'); g = step(g); ok(g.stock.blue === 0, '1 存糧吃完'); g = step(g); g = step(g); ok(g.starve.blue === 2 && g.status === 'playing', '1 斷糧兩旬'); g = step(g); ok(g.status === 'red_win' && g.how === 'starve', '1 斷糧潰散'); }
-// 2 步卒不能一旬走兩格
+// 1 騎兵兩回合走北路繞到敵後，敵糧道被截
+{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); ok(g.u.red.nw?.cav === 2, '1 騎兵一回合走兩格'); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]);
+  ok(g.u.red.bR1?.cav === 2 && g.cut.blue === 'bR1' && g.stock.blue === 1 && g.firstCut.side === 'red', '1 截斷'); g = step(g); ok(g.stock.blue === 0, '1 存糧吃完'); g = step(g); g = step(g); ok(g.starve.blue === 2 && g.status === 'playing', '1 斷糧兩回合'); g = step(g); ok(g.status === 'red_win' && g.how === 'starve', '1 斷糧潰散'); }
+// 2 步卒不能一回合走兩格
 { let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 3, 0)]); ok(g.u.red.lw?.inf === 3 && !g.u.red.nw, '2 步卒只走一格'); }
 // 3 強攻營壘：8 步卒打 8 步卒 2 騎兵（有壘 ×2＝20），攻不下、折損一半、退回
 { let g = R.newGame(); for (const [a, b] of [['rC', 'gp'], ['gp', 'dv'], ['dv', 'bq']]) g = step(g, [mv(a, b, 8, 0)]); g = step(g, [mv('bq', 'bC', 8, 0)]); ok(g.u.red.bq?.inf === 4 && g.u.blue.bC.inf === 8 && g.lost.red === 4 && g.status === 'playing', '3 強攻失利'); }
-// 4 剛到的部隊沒有壘；留滿一旬才有
-{ let g = R.newGame(); g = step(g, [mv('rC', 'lw', 2, 0)]); ok(!R.hasDug(g, 'red', 'lw'), '4 剛到無壘'); g = step(g); ok(R.hasDug(g, 'red', 'lw'), '4 留一旬有壘'); ok(R.hasDug(g, 'red', 'rC'), '4 營壘永遠有壘'); }
+// 4 剛到的部隊沒有壘；留滿一回合才有
+{ let g = R.newGame(); g = step(g, [mv('rC', 'lw', 2, 0)]); ok(!R.hasDug(g, 'red', 'lw'), '4 剛到無壘'); g = step(g); ok(R.hasDug(g, 'red', 'lw'), '4 留一回合有壘'); ok(R.hasDug(g, 'red', 'rC'), '4 營壘永遠有壘'); }
 // 5 河谷裡的部隊戰力減半：3 步卒打河谷裡的 4 步卒（4×0.5＝2），打贏
 { let g = R.newGame(); g = step(g, [mv('rC', 'gp', 4, 0)], [mv('bC', 'bq', 3, 0)]); g = step(g, [mv('gp', 'dv', 4, 0)]); g = step(g, [], [mv('bq', 'dv', 3, 0)]);
   ok(g.u.blue.dv?.inf === 2 && g.u.red.gp?.inf === 2 && g.lost.red === 2 && g.lost.blue === 1, '5 擊敵於河谷'); ok(!R.hasDug(g, 'blue', 'dv'), '5 河谷不能築壘'); }
@@ -24,11 +24,25 @@ const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
 // 9 事先派兵守在糧道近段，敵騎一到遠段就反擊：打得通，存糧回升；敗兵退到最近的空點
 { let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)], [mv('bC', 'bR2', 4, 0)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(g.cut.blue === 'bR1' && g.stock.blue === 1, '9 被截'); g = step(g, [], [mv('bR2', 'bR1', 4, 0)]);
   ok(!g.u.red.bR1 && g.u.red.ne?.cav === 1 && g.u.blue.bR1?.inf === 3 && g.cut.blue === null, '9 打通糧道'); ok(g.stock.blue === 2 && g.starve.blue === 0, '9 存糧回升'); }
-// 9b 沒有事先防備：援兵要走兩旬，到的時候自己已經挨餓、對方已經築好壘，打不下來
+// 9b 沒有事先防備：援兵要走兩回合，到的時候自己已經挨餓、對方已經築好壘，打不下來
 { let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); g = step(g, [], [mv('bC', 'bR2', 4, 0)]); g = step(g, [], [mv('bR2', 'bR1', 4, 0)]);
   ok(g.cut.blue === 'bR1' && g.u.red.bR1?.cav === 1 && g.u.blue.bR2?.inf === 2, '9b 太晚反擊'); }
 // 10 棋盤：16 個點位全部連通；雙方繞到對方糧道遠段的最短路都是 4 格，遠段離自家營壘 2 格
 { ok(Object.keys(R.NODES).length === 16 && Object.keys(R.NODES).every(n => R.dist('rC', n) < 99), '10 連通'); ok(R.dist('rC', 'bR1') === 4 && R.dist('bC', 'rR1') === 4 && R.dist('bC', 'bR1') === 2 && R.dist('rC', 'rR1') === 2, '10 距離'); }
+// 11 被隔開算斷糧：藍軍 6 步卒出擊到前哨高地，紅軍騎兵從南路插到藍營前緣，藍軍回不了營
+{ let g = R.newGame(); g = step(g, [mv('rC', ['rR2', 'rw'], 0, 2)], [mv('bC', 'bq', 6, 0)]); g = step(g, [mv('rw', 'ds', 0, 2)], [mv('bq', 'dv', 6, 0)]); g = step(g, [mv('ds', 'bq', 0, 2)], [mv('dv', 'gp', 6, 0)]);
+  ok(g.iso.blue.gp === 1 && !R.linked(g, 'blue', 'gp') && R.viewFor(g, 'blue').mine.gp.iso === 1 && !g.iso.red.bq, '11 被隔開');
+  g = step(g, [mv('rC', 'gp', 3, 0)]); ok(g.lost.red === 1 && g.u.blue.gp?.inf === 5 && g.iso.blue.gp === 2, '11 被隔開的部隊戰力減半（6×0.5＝3，和 3 個步卒打平）');
+  g = step(g); ok(!g.u.blue.gp && g.lost.blue === 6 && g.status === 'playing', '11 被隔開三回合潰散'); }
+// 12 繞到敵後的騎兵只要還有一條路能回家，就不算被隔開；路打通也就解除
+{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(!g.iso.red.bR1 && R.linked(g, 'red', 'bR1'), '12 有路可回'); }
+// 13 打滿回合：卡住對方糧道比較久的一方勝，並說明理由
+{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(g.cutTurns.blue === 1, '13 記回合'); g = step(g, [mv('bR1', ['ne', 'nw'], 0, 2)]); while (g.status === 'playing') g = step(g);
+  ok(g.status === 'red_win' && g.how === 'time' && g.result.includes('紅軍卡住藍軍糧道 1 回合') && g.result.includes('卡住對方糧道比較久'), '13 卡得久的勝'); }
+// 14 打滿回合：都沒卡糧道就比兵力；兵力也一樣就平手
+{ let g = R.newGame(); while (g.status === 'playing') g = step(g); ok(g.status === 'draw' && g.result.includes('平手') && g.result.includes('都沒有卡住'), '14 平手');
+  g = R.newGame(); g = step(g, [mv('rC', 'gp', 2, 0)], [mv('bC', 'bq', 3, 0)]); g = step(g, [mv('gp', 'dv', 2, 0)]); g = step(g, [], [mv('bq', 'dv', 3, 0)]); while (g.status === 'playing') g = step(g, [], []);
+  ok(g.how === 'time' && g.status === 'blue_win' && g.result.includes('改比剩下的兵力'), '14 比兵力'); }
 // 隨機對局
 let seed = 3; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, pick = a => a[Math.floor(rnd() * a.length)];
 const st = { red_win: 0, blue_win: 0, draw: 0, len: 0, how: {} }, NG = 20000;
@@ -44,4 +58,4 @@ for (let k = 0; k < NG; k++) {
   ok(g.result && g.how, '結局完整'); st[g.status]++; st.len += g.turn; st.how[g.how] = (st.how[g.how] || 0) + 1;
 }
 console.log(`隨機亂下 ${NG} 局：紅勝 ${(st.red_win / NG * 100).toFixed(0)}%、藍勝 ${(st.blue_win / NG * 100).toFixed(0)}%、平手 ${(st.draw / NG * 100).toFixed(0)}%，平均 ${(st.len / NG).toFixed(1)} 回合`, st.how);
-console.log(fail ? `✗ 有 ${fail} 項不通過` : '✓ 固定情境 10 組與隨機對局的檢查全部通過');
+console.log(fail ? `✗ 有 ${fail} 項不通過` : '✓ 固定情境 14 組與隨機對局的檢查全部通過');

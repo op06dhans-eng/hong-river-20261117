@@ -1,5 +1,5 @@
 // 棋盤地圖：左西右東、上北下南，雙方看到的方向相同。部隊是棋子，站在點位上。
-import { NODES, EDGES, ROAD, CAMP, BOARD, other } from './rules.js?v=4';
+import { NODES, EDGES, ROAD, CAMP, BOARD, other } from './rules.js?v=5';
 const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -60,7 +60,7 @@ export function boardSvg(o) {
   if (o.sel) { const [x, y] = P(o.sel); s += `<circle cx="${x}" cy="${y}" r="31" fill="none" stroke="#e0a100" stroke-width="3.5"/>`; }
   for (const n of o.targets || []) { const [x, y] = P(n); s += `<circle class="pulse" cx="${x}" cy="${y}" r="27" fill="#ffd54a33" stroke="#e0a100" stroke-width="3" stroke-dasharray="6 5"/>`; }
   // 棋子
-  for (const sd of ['red', 'blue']) for (const n in (o.units[sd] || {})) { const u = o.units[sd][n]; if (!u || u.inf + u.cav <= 0) continue; const [x, y] = P(n); s += chip(x, y, sd, u.inf, u.cav, u.dug && NODES[n].kind !== 'camp'); }
+  for (const sd of ['red', 'blue']) for (const n in (o.units[sd] || {})) { const u = o.units[sd][n]; if (!u || u.inf + u.cav <= 0) continue; const [x, y] = P(n); s += chip(x, y, sd, u.inf, u.cav, u.dug && NODES[n].kind !== 'camp'); if (u.iso) s += pill(x, y - 25, '被隔開．斷糧', '#52606d'); }
   // 命令箭頭
   for (const od of o.orders || []) { let a = od.from; for (const b of od.path) { const [x1, y1] = P(a), [x2, y2] = P(b), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d, off = od.side === 'red' ? 5 : -5;
       s += `<line x1="${(x1 + ux * 22 - uy * off).toFixed(1)}" y1="${(y1 + uy * 22 + ux * off).toFixed(1)}" x2="${(x2 - ux * 27 - uy * off).toFixed(1)}" y2="${(y2 - uy * 27 + ux * off).toFixed(1)}" stroke="${C[od.side]}" stroke-width="4.5" stroke-linecap="round" marker-end="url(#ah-${od.side})" opacity=".95"/>`; a = b; }
@@ -71,7 +71,7 @@ export function boardSvg(o) {
 
 // ====================== 演出 ======================
 function tween(ms, fn, ctl) { return new Promise(res => { const t0 = performance.now(); const tick = now => { if (ctl.stop) return res(); const k = Math.max(0, Math.min(1, (now - t0) / ms)); fn(k); k < 1 ? requestAnimationFrame(tick) : res(); }; requestAnimationFrame(tick); }); }
-// steps：[{ t:字幕, items:[戰報的 m] }]；draw(stage)：重畫地圖（'before'＝這一旬開始時，'after'＝結束時）
+// steps：[{ t:字幕, items:[戰報的 m] }]；draw(stage)：重畫地圖（'before'＝這一回合開始時，'after'＝結束時）
 export async function playEvents(box, steps, cap, ctl, draw) {
   const svgOf = () => box.querySelector('svg'), add = html => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = html; svgOf().querySelector('#fx').appendChild(g); return g; };
   const burst = (n, t, fill, dy = -34) => { const [x, y] = pos(n); return add(`<g class="burst"><circle cx="${x}" cy="${y}" r="30" fill="${fill}" opacity=".28"/>${pill(x, y + dy, t, fill)}</g>`); };
@@ -92,11 +92,12 @@ export async function playEvents(box, steps, cap, ctl, draw) {
       else if (m.k === 'clash') { burst(m.a, '遭遇戰', '#a01414'); burst(m.b, '遭遇戰', '#a01414'); }
       else if (m.k === 'rout') burst(m.node, '潰散', '#52606d', 34);
       else if (m.k === 'retreat') burst(m.to, '敗兵退到這裡', '#52606d', 34);
+      else if (m.k === 'iso') burst(m.node, `被隔開第 ${m.t} 回合`, '#52606d', 34);
       else if (m.k === 'supply') {
         const sd = m.side, bottom = B(), chain = [DEPOT[sd], pos(ROAD[sd][0]), pos(ROAD[sd][1]), pos(CAMP[sd])], stop = m.open ? 3 : (m.at === ROAD[sd][0] ? 1 : 2);
         const g = add(cartG(0, 0, 1.25));
         for (let j = 0; j < stop && !ctl.stop; j++) await tween(420, k => g.setAttribute('transform', `translate(${(chain[j][0] + (chain[j + 1][0] - chain[j][0]) * k * (j + 1 === stop && !m.open ? .62 : 1)).toFixed(1)},${(chain[j][1] + (chain[j + 1][1] - chain[j][1]) * k * (j + 1 === stop && !m.open ? .62 : 1)).toFixed(1)})`), ctl);
-        if (m.open) burst(CAMP[sd], '糧車進營', '#1d7a46', 40); else burst(m.at, m.starve ? `斷糧第 ${m.starve} 旬` : '糧車被攔下', '#a01414', 34);
+        if (m.open) burst(CAMP[sd], '糧車進營', '#1d7a46', 40); else burst(m.at, m.starve ? `斷糧第 ${m.starve} 回合` : `糧車被攔下，存糧剩 ${m.stock}`, '#a01414', 34);
       }
     }
     await ctl.wait(1400 + Math.min(2800, st.t.length * 36));

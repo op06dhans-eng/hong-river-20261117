@@ -1,5 +1,5 @@
 // 電腦對手：只用自己這一方看得到的資訊（和真人玩家一樣）下令
-import * as R from './rules.js?v=4';
+import * as R from './rules.js?v=5';
 const cnt = u => (u ? u.inf + u.cav : 0);
 function path(a, b) { if (a === b) return []; const prev = { [a]: null }, q = [a]; while (q.length) { const x = q.shift(); for (const y of R.ADJ[x]) if (!(y in prev)) { prev[y] = x; if (y === b) { const p = [y]; let k = x; while (k !== a) { p.unshift(k); k = prev[k]; } return p; } q.push(y); } } return []; }
 // 奇兵路線（終點是敵方糧道）：near＝主要路線，deep＝另一條路（只派騎兵）
@@ -23,11 +23,14 @@ export function makeBot(p) {
     const send = (from, pth, inf, cav) => { const L = left[from]; if (!L) return 0; inf = Math.min(inf, L.inf); cav = Math.min(cav, L.cav); if (inf + cav <= 0 || !pth.length) return 0; L.inf -= inf; L.cav -= cav; orders.push({ from, path: inf ? pth.slice(0, 1) : pth.slice(0, 2), inf, cav }); return inf + cav; };
     const foe = n => (v.enemy[n] ? cnt(v.enemy[n]) * (v.enemy[n].dug ? cfg.fort : 1) * (R.isFord(n) ? cfg.ford : 1) : null);
     m.cutT = v.cutting ? (m.cutT || 0) + 1 : 0;
+    const multAt = n => (hungry || (v.mine[n] && v.mine[n].iso) ? cfg.hungry : 1);
+    // 〇、被隔開的部隊：往營壘方向打回去
+    for (const n in left) { if (!v.mine[n].iso) continue; const pth = path(n, C); if (pth.length) send(n, pth, left[n].inf, left[n].cav); }
     // 一、糧道被截：能打就打，不能打就往那裡集結
     if (v.cut) {
       const X = v.cut, need = foe(X) ?? 2; let pow = 0; const adj = [];
-      for (const n in left) { const d = R.dist(n, X); const L = left[n]; const spare = n === C ? Math.max(0, L.inf - Math.min(p.keep, 3)) : L.inf; if (d === 1 && spare + L.cav) { adj.push([n, spare, L.cav]); pow += (spare + L.cav) * mult * (R.isFord(n) ? cfg.ford : 1); } else if (d === 2 && L.cav) { adj.push([n, 0, L.cav]); pow += L.cav * mult; } }
-      if (pow > need) for (const [n, i, c] of adj) { const pth = path(n, X); if (pth.length === 1) send(n, pth, i, c); else send(n, pth, 0, c); }
+      for (const n in left) { const d = R.dist(n, X); const L = left[n]; const spare = n === C ? Math.max(0, L.inf - Math.min(p.keep, 3)) : L.inf; if (d === 1 && spare + L.cav) { adj.push([n, spare, L.cav]); pow += (spare + L.cav) * multAt(n) * (R.isFord(n) ? cfg.ford : 1); } else if (d === 2 && L.cav) { adj.push([n, 0, L.cav]); pow += L.cav * multAt(n); } }
+      if (pow > need || (pow > 0 && v.starve >= cfg.starve - 1)) for (const [n, i, c] of adj) { const pth = path(n, X); if (pth.length === 1) send(n, pth, i, c); else send(n, pth, 0, c); }
       else { const L = left[C]; if (L && X === R1) send(C, [R2], Math.max(0, L.inf - Math.min(p.keep, 3)), 0); }
     }
     // 二、派兵駐守自己的糧道
@@ -39,20 +42,20 @@ export function makeBot(p) {
     // 三、奇兵：沿路線前進，到了就駐守
     const start = (p.delay || 1);
     if (v.turn === start && left[C]) { if (p.cav === 'raid') send(C, path(C, target).slice(0, 2), 0, left[C].cav); if (p.inf && p.flank === 'near') send(C, [route[0]], Math.min(p.inf, Math.max(0, left[C].inf - p.keep)), 0); }
-    for (let i = route.length - 2; i >= 0; i--) { const n = route[i], L = left[n]; if (!L || !(L.inf + L.cav) || n === R1 || n === R2) continue; const nx = route[i + 1], f = foe(nx);
-      const mine = (L.inf + L.cav) * mult * (R.isFord(n) ? cfg.ford : 1);
+    const go = p.assault === 'always' || (p.assault === 'hungry' && m.cutT >= 3), raiding = p.cav === 'raid' || p.inf > 0;
+    for (let i = route.length - 2; raiding && i >= 0; i--) { const n = route[i], L = left[n]; if (!L || !(L.inf + L.cav) || n === R1 || n === R2 || (go && front.includes(n))) continue; const nx = route[i + 1], f = foe(nx);
+      const mine = (L.inf + L.cav) * multAt(n) * (R.isFord(n) ? cfg.ford : 1);
       if (f != null && f >= mine) continue;                         // 前面有打不過的敵軍，先停
       if (L.cav) send(n, path(n, target).slice(0, 2), 0, L.cav); if (L.inf) send(n, [nx], L.inf, 0); }
     // 騎兵若還在自己糧道上（繞遠路的第一步），繼續往目標走
     if (p.cav === 'raid' && v.turn > start && !v.cut) for (const n of [R2]) { const L = left[n]; if (L && L.cav && route.includes(R.ADJ[n].find(x => route.includes(x)))) send(n, path(n, target).slice(0, 2), 0, L.cav); }
     // 四、正面：對方斷糧（或一開始就要強攻）時穿過河谷打營壘
-    const go = p.assault === 'always' || (p.assault === 'hungry' && m.cutT >= 3);
     if (go) {
-      for (let i = front.length - 1; i >= 0; i--) { const n = front[i], L = left[n]; if (!L || !L.inf) continue; const nx = i === front.length - 1 ? EC : front[i + 1], f = foe(nx), mine = L.inf * mult * (R.isFord(n) ? cfg.ford : 1); if (p.assault === 'always' || f == null || mine > f) send(n, [nx], L.inf, 0); }
+      for (let i = front.length - 1; i >= 0; i--) { const n = front[i], L = left[n]; if (!L || !L.inf) continue; const nx = i === front.length - 1 ? EC : front[i + 1], f = foe(nx), mine = L.inf * multAt(n) * (R.isFord(n) ? cfg.ford : 1); if (p.assault === 'always' || f == null || mine > f) send(n, [nx], L.inf, 0); }
       if (left[C] && !v.cut) send(C, [front[0]], Math.max(0, left[C].inf - p.keep), 0);
     }
     // 奇兵若已站在敵營旁邊而敵營空虛，就打
-    for (const n of R.ADJ[EC]) { const L = left[n]; if (!L || !(L.inf + L.cav)) continue; const f = foe(EC); if (f != null && (L.inf + L.cav) * mult > f) send(n, [EC], L.inf, L.cav); }
+    for (const n of R.ADJ[EC]) { const L = left[n]; if (!L || !(L.inf + L.cav)) continue; const f = foe(EC); if (f != null && (L.inf + L.cav) * multAt(n) > f) send(n, [EC], L.inf, L.cav); }
     return orders;
   };
 }
