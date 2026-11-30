@@ -1,35 +1,41 @@
 // 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
-// 兩軍隔河築壘對峙；各自的糧食沿著「遠段→近段→營壘」這條糧道運上來。
+// 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→營壘」這條糧道運上來。
 // 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
-export const VERSION = 3;
+export const VERSION = 4;
 export const DEFAULTS = {
   inf: 8, cav: 2,      // 步卒、騎兵（單位數）
   turns: 12,           // 回合上限（一回合一旬）
   stock: 2,            // 營中存糧（旬），也是上限
   starve: 3,           // 斷糧後再撐幾旬就潰散
   fort: 2,             // 有壘可守（營壘，或原地駐守滿一旬）的防守倍數
-  ford: 0.5,           // 人在渡口（河中）的戰力
+  ford: 0.5,           // 人在河谷裡（低處）的戰力
   hungry: 0.5,         // 斷糧時的戰力
   sightInf: 1, sightCav: 2,
 };
-const N = (own, kind, x, y) => ({ own, kind, x, y });
-// 座標以「紅軍在下」為準
+const N = (own, kind, x, y, name, lab) => ({ own, kind, x, y, name, lab });
+// 棋盤依《中國歷代戰爭史》附圖六十五的態勢配置：紅軍壁壘在西、藍軍壁壘在東，中間隔著河谷；
+// 北路繞山嶺通到藍軍背後的糧道遠段，南路沿河谷南岸通到藍營前緣，東路從藍軍壁壘東側繞到糧道遠段。
+// 紅軍的糧從南邊來，藍軍的糧從東北來。座標：左西右東、上北下南（畫布 460×440）。lab＝地名標籤相對位置。
+export const BOARD = { w: 460, h: 440, depot: { red: [118, 424], blue: [424, 14] } };
 export const NODES = {
-  rR1: N('red', 'road1', 180, 452), rR2: N('red', 'road2', 180, 392), rC: N('red', 'camp', 180, 326), rW: N('red', 'west', 58, 372), rE: N('red', 'east', 302, 372),
-  fW: N(null, 'ford', 58, 260), fM: N(null, 'ford', 180, 260), fE: N(null, 'ford', 302, 260),
-  bC: N('blue', 'camp', 180, 194), bW: N('blue', 'west', 58, 148), bE: N('blue', 'east', 302, 148), bR2: N('blue', 'road2', 180, 128), bR1: N('blue', 'road1', 180, 68),
+  rC: N('red', 'camp', 66, 250, '紅軍營壘', [10, 44, 'end']), rR2: N('red', 'road2', 88, 322, '紅軍糧道近段', [-25, 4, 'end']), rR1: N('red', 'road1', 102, 384, '紅軍糧道遠段', [26, 4, 'start']),
+  bC: N('blue', 'camp', 360, 166, '藍軍營壘', [0, 42, 'middle']), bR2: N('blue', 'road2', 360, 98, '藍軍糧道近段', [-25, 4, 'end']), bR1: N('blue', 'road1', 380, 38, '藍軍糧道遠段', [-26, 4, 'end']),
+  gp: N(null, 'hill', 150, 214, '前哨高地', [0, 34, 'middle']), dv: N(null, 'ford', 226, 206, '河谷', [0, -22, 'middle']), bq: N(null, 'hill', 296, 190, '藍營前緣', [0, 34, 'middle']),
+  lw: N(null, 'hill', 58, 128, '西北坡', [0, -26, 'middle']), nw: N(null, 'hill', 150, 64, '北嶺西段', [0, -26, 'middle']), ne: N(null, 'hill', 258, 56, '北嶺東段', [0, -26, 'middle']),
+  rw: N(null, 'hill', 190, 334, '南坡', [0, 34, 'middle']), ds: N(null, 'hill', 274, 292, '河谷南岸', [0, 34, 'middle']), em: N(null, 'hill', 350, 322, '東山道', [0, 34, 'middle']), er: N(null, 'hill', 418, 214, '東嶺', [0, 34, 'middle']),
 };
-export const EDGES = [['rR1', 'rR2'], ['rR2', 'rC'], ['rC', 'rW'], ['rC', 'rE'], ['rC', 'fM'], ['rW', 'fW'], ['rE', 'fE'], ['rW', 'rR2'], ['rE', 'rR1'],
-  ['bR1', 'bR2'], ['bR2', 'bC'], ['bC', 'bW'], ['bC', 'bE'], ['bC', 'fM'], ['bW', 'fW'], ['bE', 'fE'], ['bW', 'bR2'], ['bE', 'bR1']];
+export const EDGES = [['rR1', 'rR2'], ['rR2', 'rC'], ['bR1', 'bR2'], ['bR2', 'bC'],
+  ['rC', 'gp'], ['gp', 'dv'], ['dv', 'bq'], ['bq', 'bC'],                    // 正面
+  ['rC', 'lw'], ['lw', 'nw'], ['nw', 'ne'], ['ne', 'bR1'], ['ne', 'bq'],      // 北路：繞到藍軍背後的糧道遠段
+  ['rR2', 'rw'], ['rR1', 'rw'], ['rw', 'ds'], ['ds', 'bq'],                  // 南路：南坡同時通到紅軍糧道近段與遠段
+  ['ds', 'em'], ['em', 'er'], ['er', 'bR1']];                                 // 東路
 export const ADJ = {}; for (const k in NODES) ADJ[k] = [];
 for (const [a, b] of EDGES) { ADJ[a].push(b); ADJ[b].push(a); }
 export const CAMP = { red: 'rC', blue: 'bC' };
 export const ROAD = { red: ['rR1', 'rR2'], blue: ['bR1', 'bR2'] };
 export const other = s => (s === 'red' ? 'blue' : 'red');
 export const sideName = s => (s === 'red' ? '紅軍' : '藍軍');
-const KIND = { camp: '營壘', road2: '糧道近段', road1: '糧道遠段', west: '西山口', east: '東谷口' };
-const FORD = { fW: '上游渡口', fM: '正面渡口', fE: '下游渡口' };
-export const nodeName = n => (NODES[n].own ? sideName(NODES[n].own) + KIND[NODES[n].kind] : FORD[n]);
+export const nodeName = n => NODES[n].name;
 export const isFord = n => NODES[n].kind === 'ford';
 export function dist(a, b) { if (a === b) return 0; const seen = { [a]: 0 }, q = [a]; while (q.length) { const x = q.shift(); for (const y of ADJ[x]) if (!(y in seen)) { seen[y] = seen[x] + 1; if (y === b) return seen[y]; q.push(y); } } return 99; }
 export const fmt = n => (Math.abs(n - Math.round(n)) < 1e-9 ? String(Math.round(n)) : String(+n.toFixed(2)));
@@ -79,7 +85,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
   const add = (s, n, i, c) => { const u = U(s, n); u.inf += i; u.cav += c; };
   const lose = (grp, k) => { const di = Math.min(k, grp.inf); grp.inf -= di; const dc = Math.min(k - di, grp.cav); grp.cav -= dc; g.lost[grp.side] += di + dc; return di + dc; };
   const power = (s, n, i, c, defending) => (i + c) * (hungry[s] ? cfg.hungry : 1) * (isFord(n) ? cfg.ford : 1) * (defending && hasDug(g, s, n) ? cfg.fort : 1);
-  const why = (s, n, defending) => [defending && hasDug(g, s, n) ? `有壘 ×${cfg.fort}` : '', isFord(n) ? `人在河中 ×${cfg.ford}` : '', hungry[s] ? `斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、');
+  const why = (s, n, defending) => [defending && hasDug(g, s, n) ? `有壘 ×${cfg.fort}` : '', isFord(n) ? `人在河谷低處 ×${cfg.ford}` : '', hungry[s] ? `斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、');
   const battles = [];
   // 每一方的移動群
   const groups = []; for (const s of S) for (const o of O[s]) groups.push({ side: s, at: o.from, path: o.path, inf: o.inf, cav: o.cav, engaged: false, moves: [] });
@@ -122,7 +128,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
       const wet = s => (def ? come[s].some(x => isFord(x.org)) : isFord(n));
       const hitSide = (s, k) => { const u = g.u[s][n]; if (u && cnt(u) && def === s) { const fake = { side: s, inf: u.inf, cav: u.cav }; const d = lose(fake, k); u.inf = fake.inf; u.cav = fake.cav; k -= d; } for (const x of come[s]) { if (k <= 0) break; k -= lose(x, k); } };
       const backHome = s => { for (const x of come[s]) { retreats.push({ side: s, to: x.org, inf: x.inf, cav: x.cav, back: true }); x.engaged = true; x.inf = x.cav = 0; } };
-      const note = s => (def === s ? why(s, n, true) : [wet(s) ? `渡河進攻 ×${cfg.ford}` : '', hungry[s] ? `斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、'));
+      const note = s => (def === s ? why(s, n, true) : [wet(s) ? `從河谷往上攻 ×${cfg.ford}` : '', hungry[s] ? `斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、'));
       const desc = s => `${sideName(s)}（${ustr(T[s].inf, T[s].cav)}，戰力 ${fmt(P[s])}${note(s) ? '：' + note(s) : ''}）`;
       battles.push({ node: n });
       for (const s of S) for (const x of come[s]) x.engaged = true;

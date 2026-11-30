@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
-import * as R from './rules.js?v=3';
-import { boardSvg, playEvents } from './map.js?v=3';
-import * as B from './bots.js?v=3';
+import * as R from './rules.js?v=4';
+import { boardSvg, playEvents } from './map.js?v=4';
+import * as B from './bots.js?v=4';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -62,7 +62,7 @@ async function makeBackend() {
   };
 }
 // 電腦對手
-const SOLO_PLANS = Object.keys(B.PLANS).filter(k => !k.startsWith('正面強渡') && !k.startsWith('龜縮'));
+const SOLO_PLANS = Object.keys(B.PLANS).filter(k => !k.startsWith('正面強攻') && !k.startsWith('龜縮'));
 function newBot(any) { const names = any ? Object.keys(B.PLANS) : SOLO_PLANS, name = names[Math.floor(Math.random() * names.length)], fn = B.makeBot(B.PLANS[name]), mem = {}; return { name, order: (g, s) => fn(R.viewFor(g, s), mem) }; }
 // 字幕與演出控制
 async function runPlayback(box, capEl, lines, label, draw, nm = s => SN[s], lab = R.nodeName) {
@@ -99,17 +99,19 @@ const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元
 <p>秦將白起假裝敗退，把趙軍引到秦軍壁壘前，另外派出兩支奇兵：<b>二萬五千人繞到趙軍背後，五千騎兵插進趙軍與營壘之間</b>，趙軍被切成兩段，糧道斷絕。秦王聽說趙軍糧道已斷，親自到河內，徵發十五歲以上的男子全數趕赴長平，攔截趙國的援軍與糧食。</p>
 <p>趙軍斷糧四十六天，分四隊輪番突圍都衝不出去，趙括親自率精兵搏戰，中箭身亡，趙軍投降。（《史記．白起王翦列傳》）</p>
 <p><b>對照你們剛才的對局：</b></p>
-<ul class="rep"><li>兩軍堅壁對峙時，正面渡河強攻的代價極高；繞到敵後截斷糧道，是打破僵局的另一條路。</li>
+<ul class="rep"><li>兩軍堅壁對峙時，正面穿過河谷強攻的代價極高；繞到敵後截斷糧道，是打破僵局的另一條路。</li>
+<li>棋盤是照這一仗的態勢畫的：紅軍壁壘在西、藍軍壁壘在東，中間是丹水河谷；「前哨高地」相當於高平一帶，北路是秦軍左翼二萬五千人繞行的方向，南路是右翼五千騎兵插入的方向，東路是秦王增援軍北上攔截的方向。</li>
 <li>截糧要有條件：敢分兵、有跑得快的騎兵、看得到敵情、營壘還要留夠兵力，免得被對方趁虛而入。</li>
 <li>被截的一方只有兩條路：趁對方還沒築好壘趕快打通糧道，或趁還有力氣突圍。餓了才動手，戰力只剩一半。</li></ul></div>`;
 function rulesHtml(c) {
   return `<ul class="rep">
   <li><b>部隊</b>：雙方各有步卒 ${c.inf}、騎兵 ${c.cav}，一開始都在營壘。步卒一旬走一格；騎兵一旬可以走兩格，而且看得遠。</li>
+  <li><b>地圖</b>：左邊是西、右邊是東。紅軍營壘在西，糧從南邊運來；藍軍營壘在東，糧從東北運來。兩軍之間有三條路：正面穿過河谷、北路翻山嶺、南路沿河谷南岸（再往東還能繞到藍軍營壘背後）。</li>
   <li><b>糧道</b>：糧車每一旬從後方糧倉出發，經過「糧道遠段→糧道近段」進營。<b>敵軍只要站在其中一個點上，糧就進不來。</b></li>
   <li><b>存糧</b>夠吃 ${c.stock} 旬。糧道被截，每旬少 1；吃完後全軍<b>挨餓，戰力減半</b>；再斷糧 ${c.starve} 旬全軍潰散。糧道打通就恢復。</li>
   <li><b>交戰</b>：走進有敵軍的點位就開打，比戰力（人數）。多的一方贏；輸的折損一半並敗退。贏的一方如果對手戰力達到自己的一半，也折損 1 個單位。平手時進攻方退回，雙方各折 1。</li>
   <li><b>有壘 ×${c.fort}</b>：營壘永遠有壘。其他地方，原地駐守滿一旬就築好壘（棋子外面多一圈柵欄）；剛到的部隊沒有壘。</li>
-  <li><b>渡口</b>：站在河裡的部隊，以及從河裡發起進攻的部隊，戰力減半。</li>
+  <li><b>河谷</b>：站在河谷低處的部隊，以及從河谷往上進攻的部隊，戰力減半；河谷裡也不能築壘。</li>
   <li><b>視野</b>：步卒看得到相鄰一格，騎兵看得到兩格。蓋著灰影、打問號的地方看不到。自己的糧道在哪裡被截，一定會知道。</li>
   <li><b>勝負</b>：攻進對方營壘；或對方斷糧潰散。打滿 ${c.turns} 旬未分勝負，比存糧，再比剩下的兵力。</li></ul>`;
 }
@@ -124,7 +126,7 @@ if (!['red', 'blue', 'ref', 'screen'].includes(role) || !room) {
   if (role === 'ref') { location.search = `?role=ref&room=${Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('')}${LQ}`; }
   else {
     app.innerHTML = `<div class="card"><h2>無名之戰（二）</h2>
-    <div class="sub">兩軍隔河築壘對峙。糧食要從後方的糧倉沿著糧道一車一車運進營。派兵繞到敵人後方、站上他的糧道，他就斷糧；自己的糧道也要有人看著。</div>
+    <div class="sub">兩軍隔著河谷築壘對峙。糧食要從後方的糧倉沿著糧道一車一車運進營。派兵繞到敵人後方、站上他的糧道，他就斷糧；自己的糧道也要有人看著。</div>
     <p style="margin-bottom:6px"><b>先自己試一局（對電腦）：</b></p>
     <div class="row"><a class="btn" href="?solo=red" style="flex:1;text-align:center;background:var(--red);border-color:var(--red);color:#fff;text-decoration:none">我當紅軍</a>
     <a class="btn" href="?solo=blue" style="flex:1;text-align:center;background:var(--blue);border-color:var(--blue);color:#fff;text-decoration:none">我當藍軍</a></div></div>
@@ -270,9 +272,9 @@ if (role === 'red' || role === 'blue') {
   const mult = () => (v.stock <= 0 ? v.cfg.hungry : 1);
   const destNote = n => {
     const c = v.cfg, e = v.enemy[n], notes = [], myP = (pick.inf + pick.cav) * mult() * (R.isFord(sel) ? c.ford : 1); let warn = false;
-    if (e) { const d = (e.inf + e.cav) * (e.dug ? c.fort : 1) * (R.isFord(n) ? c.ford : 1); notes.push(`有敵軍 ${units(e.inf, e.cav)}${e.dug ? '（有壘）' : ''}，守方戰力約 ${f(d)}；你派去的戰力 ${f(myP)}${R.isFord(sel) ? '（從河裡進攻減半）' : ''}${v.stock <= 0 ? '（挨餓減半）' : ''}：${myP > d ? '打得下來' : '打不下來，會折損一半'}`); warn = myP <= d; }
+    if (e) { const d = (e.inf + e.cav) * (e.dug ? c.fort : 1) * (R.isFord(n) ? c.ford : 1); notes.push(`有敵軍 ${units(e.inf, e.cav)}${e.dug ? '（有壘）' : ''}，守方戰力約 ${f(d)}；你派去的戰力 ${f(myP)}${R.isFord(sel) ? '（從河谷往上攻減半）' : ''}${v.stock <= 0 ? '（挨餓減半）' : ''}：${myP > d ? '打得下來' : '打不下來，會折損一半'}`); warn = myP <= d; }
     else if (!v.see.includes(n)) notes.push('看不到那裡有沒有敵軍');
-    if (R.isFord(n)) notes.push('進入河中：在河裡戰力減半');
+    if (R.isFord(n)) notes.push('進入河谷：在河谷低處戰力減半');
     if (R.ROAD[foe].includes(n)) notes.push('敵方糧道：站上去，敵軍的糧就運不進營');
     if (n === R.CAMP[foe]) notes.push('敵方營壘：攻下來就贏了，但守軍有壘 ×' + c.fort);
     return { t: notes.join('；'), warn };
@@ -322,9 +324,9 @@ if (role === 'red' || role === 'blue') {
       else if (v.lastTurn) h = `${alert}<div class="card"><h2>第 ${v.lastTurn} 旬戰報</h2>${repList(noMoves(v.report))}<div class="row" style="margin-top:8px"><button class="btn" data-a="replay">在地圖上重播</button></div><div class="hint" style="margin-top:10px">接著下第 ${v.turn} 旬的命令：<b>點地圖上自己的部隊</b>。</div></div>
         ${v.history.length > 1 ? `<details><summary>先前各旬戰報</summary>${[...v.history].reverse().slice(1).map(x => `<div><b>第 ${x.turn} 旬</b>${repList(x.lines)}</div>`).join('')}</details>` : ''}`;
       else h = `<div class="card"><h2>你是${SN[me]}：三句話看懂</h2><ul class="rep">
-        <li><b>下半部是我方。</b>部隊都在河邊的營壘裡。糧車每一旬從最下面的糧倉，沿著中間那條大路（糧道）運進營。上半部是敵方，佈局一樣。</li>
-        <li><b>敵軍站上你的糧道，你就斷糧。</b>存糧只夠 ${c.stock} 旬；吃完全軍戰力減半，再 ${c.starve} 旬就潰散。反過來，你也可以派兵從左右兩邊繞過河，站上敵人的糧道。</li>
-        <li><b>點自己的部隊，選要派幾個，再點要去的地方。</b>步卒一旬走一格，騎兵走兩格。走進有敵軍的點位就開打，人多的贏；守在壘裡的戰力加倍，站在河裡的減半。</li></ul>
+        <li><b>${me === 'red' ? '左邊（西）是我方，右邊（東）是敵方。' : '右邊（東）是我方，左邊（西）是敵方。'}</b>部隊都在營壘裡。糧車每一旬從${me === 'red' ? '南邊' : '東北邊'}的糧倉，沿著那條黃色大路（糧道）運進營。敵方的糧道在${me === 'red' ? '他們營壘的東北邊' : '他們營壘的南邊'}。</li>
+        <li><b>敵軍站上你的糧道，你就斷糧。</b>存糧只夠 ${c.stock} 旬；吃完全軍戰力減半，再 ${c.starve} 旬就潰散。反過來，你也可以派兵走北路或南路繞過去，站上敵人的糧道。</li>
+        <li><b>點自己的部隊，選要派幾個，再點要去的地方。</b>步卒一旬走一格，騎兵走兩格。走進有敵軍的點位就開打，人多的贏；守在壘裡的戰力加倍，站在河谷低處的減半。</li></ul>
         <div class="hint">灰影加問號＝看不到的地方。下好命令按最下面「送出」。</div></div>`;
     }
     pane.innerHTML = h;
