@@ -118,10 +118,10 @@ function rulesHtml(c) {
   <li><b>視野</b>：步卒看得到相鄰一格，騎兵看得到兩格。蓋著灰影、打問號的地方看不到。自己的糧道在哪裡被截，一定會知道。</li>
   <li><b>勝負</b>：攻進對方營壘；或對方斷糧潰散。打滿 ${c.turns} 回合都沒發生，就比<b>誰卡住對方糧道的回合數多</b>；一樣多（或都沒卡到）再比剩下的兵力；兵力也一樣就平手。</li></ul>`;
 }
-function qrBlock() {
+function qrBlock(list = [['red', '紅軍'], ['blue', '藍軍'], ['screen', '投影畫面']], cls = '') {
   const base = location.origin + location.pathname, url = r => `${base}?role=${r}&room=${room}${LQ}`;
   const qr = t => { try { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 3, margin: 1, scalable: true }); } catch (e) { return ''; } };
-  return `<div class="qr">${[['red', '紅軍'], ['blue', '藍軍'], ['screen', '投影畫面']].map(([r, n]) => `<div><b class="${r === 'red' ? 'tagR' : r === 'blue' ? 'tagB' : ''}">${n}</b>${qr(url(r))}<a href="${url(r)}" target="_blank">${esc(url(r))}</a></div>`).join('')}</div>`;
+  return `<div class="qr ${cls}">${list.map(([r, n]) => `<div><b class="${r === 'red' ? 'tagR' : r === 'blue' ? 'tagB' : ''}">${n}</b>${qr(url(r))}<a href="${url(r)}" target="_blank">${esc(url(r))}</a></div>`).join('')}</div>`;
 }
 
 // ====================== 首頁 ======================
@@ -170,6 +170,7 @@ if (SOLO) {
 
 // ====================== 老師（裁判） ======================
 if (role === 'ref') {
+  let lobby = true;   // 一進來先是「掃碼入口」：只有條碼和雙方是否已送出，可以給全班看；按鈕才進到看得到全部的主控畫面
   let g = null, before = null; const ord = { red: null, blue: null }; let arm = '', playing = false, bots = { red: newBot(true), blue: newBot(true) };
   const publish = () => { net.set('full', g); net.set('view/red', R.viewFor(g, 'red')); net.set('view/blue', R.viewFor(g, 'blue')); net.set('view/public', R.publicView(g)); };
   const fresh = () => { g = R.newGame(); bots = { red: newBot(true), blue: newBot(true) }; before = null; setPlayed(''); publish(); net.set('orders/red', null); net.set('orders/blue', null); };
@@ -186,7 +187,7 @@ if (role === 'ref') {
     mapbox.innerHTML = boardSvg({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: b ? { red: before.red, blue: before.blue } : { red: withDug(g, 'red'), blue: withDug(g, 'blue') }, see: null, cut: b ? before.cut : g.cut, allCarts: true, orders: arrows, hot: false });
   };
   async function playback() {
-    const L = g.log.at(-1); if (!L || playing) return; playing = true; setPlayed(g.gid + ':' + L.turn); render();
+    const L = g.log.at(-1); if (!L || playing) return; if (lobby) { setPlayed(g.gid + ':' + L.turn); render(); return; } playing = true; setPlayed(g.gid + ':' + L.turn); render();
     await runPlayback(mapbox, capEl, L.lines.map(l => ({ t: (l.vis === 'all' ? '' : `〔只有${SN[l.vis]}知道〕`) + l.t, m: l.m })), `第 ${L.turn} 回合`, draw);
     playing = false; render();
   }
@@ -195,6 +196,23 @@ if (role === 'ref') {
     const over = g.status !== 'playing'; setTurn(g.turn, g.cfg.turns, over);
     const both = valid('red') && valid('blue');
     hud.innerHTML = over ? `<div class="res">${esc(g.result)}</div>` : '';
+    $('#mapwrap').style.display = lobby ? 'none' : ''; $('#main').style.display = lobby ? 'block' : '';
+    if (lobby) {
+      const st = s => `<div><b class="${s === 'red' ? 'tagR' : 'tagB'}">${SN[s]}　${valid(s) ? '✓ 已送出命令' : '還在討論…'}</b></div>`, scr = `${location.origin}${location.pathname}?role=screen&room=${room}${LQ}`;
+      tabsEl.innerHTML = '';
+      pane.innerHTML = `<div class="card"><h2>掃條碼加入（房號 ${room}）</h2><p class="sub">每一組用一台手機或平板，掃自己那一隊的條碼。<b>這個畫面可以給全班看</b>，不會顯示雙方的部隊和糧道。</p>${qrBlock([['red', '紅軍'], ['blue', '藍軍']], 'big')}
+          <p class="sub" style="margin:12px 0 0">要把戰況投影給全班看：<a href="${scr}" target="_blank">開啟投影畫面</a>（另開分頁；不會洩漏部隊位置和還沒被發現的糧道）。${LOCAL ? '（單機測試：請在同一個瀏覽器開這些連結。）' : ''}</p></div>
+        <div class="card"><h2>${over ? '對戰結束' : `第 ${g.turn}／${g.cfg.turns} 回合`}</h2>
+          ${over ? `<div class="row"><button class="btn go" data-a="reveal" ${g.revealed ? 'disabled' : ''}>${g.revealed ? '已揭曉戰役' : '揭曉這是哪一場戰役'}</button><button class="btn danger" data-a="restart">${arm === 'restart' ? '再按一次確定重新開始' : '重新開始一局'}</button></div>`
+          : `<div class="cols" style="grid-template-columns:1fr 1fr">${st('red')}${st('blue')}</div><div class="row" style="margin-top:12px">
+            <button class="btn go" data-a="resolve" ${both ? '' : 'disabled'}>結算這一回合</button>
+            ${both ? '' : '<button class="btn" data-a="bots">電腦代下（沒下令的一方）並結算</button>'}
+            <button class="btn" data-a="force">${arm === 'force' ? '再按一次確定（沒下令的一方原地不動）' : '不等了，直接結算'}</button>
+            <button class="btn danger" data-a="restart">${arm === 'restart' ? '再按一次確定重新開始' : '重新開始'}</button></div>`}
+          <div class="row" style="margin-top:12px"><button class="btn" data-a="enter">進入主控畫面（看得到雙方全部，只給老師看）</button></div>
+          <p class="sub" style="margin-bottom:0">在這個畫面也可以結算每一回合；經過會在同學的裝置和投影畫面上播放。</p></div>`;
+      return;
+    }
     if (!playing) draw('after');
     const row = s => `<tr><td class="${s[0]}">${SN[s]}</td><td>${R.unitsLeft(g, s)}</td><td>${g.lost[s]}</td><td>${g.stock[s]}</td><td>${g.cut[s] ? '被截：' + R.nodeName(g.cut[s]) : '暢通'}</td><td>${g.starve[s]}</td></tr>`;
     const sub = s => (valid(s) ? `<div><b class="${s === 'red' ? 'tagR' : 'tagB'}">${SN[s]}　✓ 已下令</b><div class="sub">${R.sanitize(g, s, ord[s].o).map(o => esc(ordText(o))).join('<br>') || '全軍原地駐守'}</div></div>` : `<div><b class="${s === 'red' ? 'tagR' : 'tagB'}">${SN[s]}　還在討論…</b><div class="sub">尚未送出命令</div></div>`);
@@ -213,7 +231,8 @@ if (role === 'ref') {
             <button class="btn" data-a="force">${arm === 'force' ? '再按一次確定（沒下令的一方原地不動）' : '不等了，直接結算'}</button>
             ${g.log.length ? '<button class="btn" data-a="replay">重播上一回合</button>' : ''}
             <button class="btn danger" data-a="restart">${arm === 'restart' ? '再按一次確定重新開始' : '重新開始'}</button>
-          </div><p class="sub" style="margin-bottom:0"><b>這一頁是老師專用</b>：看得到雙方全部的部隊、糧道和糧倉，請不要給同學看到。要投影給全班看，請開下面的「投影畫面」（那一頁不會洩漏部隊位置和還沒被發現的糧道）。地圖左邊是西（紅軍），右邊是東（藍軍）。雙方送出後，箭頭是他們這一回合的命令。</p></div>`}
+            <button class="btn" data-a="lobby">回到掃碼畫面（可以給全班看）</button>
+          </div><p class="sub" style="margin-bottom:0"><b>這一頁是老師專用</b>：看得到雙方全部的部隊、糧道和糧倉，請不要給同學看到。要讓同學掃條碼，請按「回到掃碼畫面」；要投影戰況，請開「投影畫面」。地圖左邊是西（紅軍），右邊是東（藍軍）。雙方送出後，箭頭是他們這一回合的命令。</p></div>`}
       <div class="card"><h2>雙方現況（只有老師看得到）</h2>
         <div class="scroll"><table><tr><th></th><th>兵力</th><th>折損</th><th>存糧（回合）</th><th>糧道</th><th>已斷糧（回合）</th></tr>${row('red')}${row('blue')}</table></div></div>
       ${g.hist.length ? `<div class="card"><h2>逐回合對照</h2>${reviewTable(g)}</div>` : ''}
@@ -225,6 +244,7 @@ if (role === 'ref') {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a;
     if (a === 'resolve' || a === 'bots') { arm = ''; resolve(a === 'bots'); playback(); return; }
     if (a === 'replay') { playback(); return; }
+    if (a === 'enter' || a === 'lobby') { stopPlayback(); playing = false; lobby = a === 'lobby'; render(); return; }
     if (a === 'reveal') { g.revealed = true; publish(); toast('已揭曉'); }
     else if (a === 'force' || a === 'restart') {
       if (arm !== a) { arm = a; render(); clearTimeout(render._t); render._t = setTimeout(() => { arm = ''; render(); }, 4000); return; }
