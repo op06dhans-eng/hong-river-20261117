@@ -80,6 +80,7 @@ const STYLES = [
 ];
 
 const q = new URLSearchParams(location.search);
+const POV = ['red', 'blue'].includes(q.get('pov')) ? q.get('pov') : '', HIDE = POV === 'red' ? 'b' : POV === 'blue' ? 'r' : '';
 // ====================== 建場景 ======================
 const canvas = document.getElementById('c'), ov = document.getElementById('ov');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -103,7 +104,7 @@ function terrainTexture(S) {
   const P = n => [(ND[n][0] / WX + 0.5) * W, (ND[n][1] / WZ + 0.5) * Ht], u = W / 44;
   const stroke = (a, b, col, w, dash) => { ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.lineCap = 'round'; ctx.stroke(); };
   for (const [a, b] of TRAILS) stroke(a, b, S.trail[0], S.trail[1] * u / 8, S.trail[2] ? S.trail[2].map(v => v * u / 8) : null);
-  for (const [a, b] of ROADS) { if (S.road[2]) stroke(a, b, S.road[2], (S.road[1] + 2.6) * u / 8); stroke(a, b, S.road[0], S.road[1] * u / 8); }
+  for (const [a, b] of ROADS) { if (HIDE && a[0] === HIDE) { if (!a.endsWith('D')) stroke(a, b, S.trail[0], S.trail[1] * u / 8, S.trail[2] ? S.trail[2].map(v => v * u / 8) : null); continue; } if (S.road[2]) stroke(a, b, S.road[2], (S.road[1] + 2.6) * u / 8); stroke(a, b, S.road[0], S.road[1] * u / 8); }
   if (S.key === 'loess') for (const n in ND) { if (n.endsWith('D')) continue; const R0 = (n.endsWith('C') ? 4.1 : 1.7) * u; ctx.setLineDash([]); for (const [c, w] of [['rgba(70,45,10,.8)', 0.5], ['#fff3b0', 0.26]]) { ctx.beginPath(); ctx.arc(...P(n), R0, 0, 7); ctx.strokeStyle = c; ctx.lineWidth = w * u; ctx.stroke(); } }
   else if (S.ring) for (const n in ND) { if (n.endsWith('D') || n.endsWith('C')) continue; ctx.beginPath(); ctx.arc(...P(n), 1.5 * u, 0, 7); ctx.strokeStyle = S.ring; ctx.lineWidth = 0.14 * u; ctx.setLineDash([]); ctx.stroke(); }
   if (S.cracks) { ctx.setLineDash([]); for (let k = 0; k < 46; k++) { let x = rnd() * W, y = rnd() * Ht, a = rnd() * 6.28; ctx.beginPath(); ctx.moveTo(x, y); for (let s = 0; s < 14; s++) { a += (rnd() - 0.5) * 1.1; x += Math.cos(a) * 18; y += Math.sin(a) * 18; ctx.lineTo(x, y); } ctx.strokeStyle = 'rgba(60,44,32,.35)'; ctx.lineWidth = 1 + rnd(); ctx.stroke(); }
@@ -113,7 +114,7 @@ function terrainTexture(S) {
     for (let gx = -20; gx <= 20; gx += 5) for (const zz of [-23.9, 23.9]) ctx.fillText(String(50 + gx / 5).padStart(2, '0'), (gx / WX + 0.5) * W, (zz / WZ + 0.5) * Ht);
     for (let gz = -20; gz <= 20; gz += 5) for (const xx of [-24.2, 24.2]) ctx.fillText(String(30 - gz / 5).padStart(2, '0'), (xx / WX + 0.5) * W, (gz / WZ + 0.5) * Ht);
     const R = S.key === 'milnight' ? '#ff5a4a' : '#c8322b';
-    ctx.save(); ctx.translate(...P('rR1')); ctx.rotate(-Math.PI / 2); ctx.fillStyle = S.key === 'milnight' ? '#ffb347' : '#a0201a'; ctx.font = `800 ${0.82 * u}px sans-serif`; ctx.fillText('主要補給線', 2.9 * u, -1.25 * u); ctx.restore();
+    if (POV !== 'blue') { ctx.save(); ctx.translate(...P('rR1')); ctx.rotate(-Math.PI / 2); ctx.fillStyle = S.key === 'milnight' ? '#ffb347' : '#a0201a'; ctx.font = `800 ${0.82 * u}px sans-serif`; ctx.fillText('主要補給線', 2.9 * u, -1.25 * u); ctx.restore(); }
   }
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
 }
@@ -236,7 +237,7 @@ function build(idx) {
       put(new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 1.25 * s, S.flat ? 5 : 8), tm[n % tm.length]), x, y + 0.75 * s, z); n++; } }
   if (q.get('figs')) { soldier('red', -3.0, 13.4, 0.55); rider('red', -0.9, 13.4, -0.5); soldier('blue', 1.9, 13.4, 0.55); rider('blue', 4.0, 13.4, -0.5); }
   else {
-  camp('red'); camp('blue'); depot('rD'); depot('bD'); trees();
+  camp('red'); camp('blue'); if (HIDE !== 'r') depot('rD'); if (HIDE !== 'b') depot('bD'); trees();
   // 一個對局瞬間：紅軍騎兵走北路到西北山口、兩個步卒守在自己的糧道（已築壘）；藍軍一支部隊走南路、兩個步卒守糧道
   const NAMES = { rC: ['紅軍本陣', -0.4, 4.0], bC: ['藍軍本陣', 0.4, 4.0], rR2: ['南谷口', -3.2, 0.4], rR1: ['南山道', -3.2, 0.4], bR2: ['東北谷口', 3.6, 0.2], bR1: ['東北山道', -3.6, -0.6], gp: ['前哨高地', 0, 2.2], dv: ['河谷', 0, -2.2], bq: ['藍軍陣前', -0.6, -2.2],
     lw: ['西北坡', 0.2, 2.2], nh: ['西北山口', 0.6, -2.2], nw: ['北嶺西段', 0, -2.2], ne: ['北嶺東段', 0, -2.2], rw: ['南坡', 0, 2.2], ds: ['河谷南岸', 0, 2.2], bs: ['陣前南坡', 0.4, 2.8], em: ['東山道', 0, 2.2], er: ['東嶺', 0.6, 2.2] };
@@ -246,12 +247,17 @@ function build(idx) {
     for (let i = 1; i < pts.length; i++) { const [x1, z1] = pts[i - 1], [x2, z2] = pts[i], n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 0.28); for (let j = 0; j < n; j++) { const x = x1 + (x2 - x1) * j / n, z = z1 + (z2 - z1) * j / n; put(cyl(0.08, 0.1, 1.05, wm, 6), x, Y(x, z) + 0.5, z); } } }
   function badge(side, node, ni, nc) { const cv = document.createElement('canvas'); cv.width = 220; cv.height = 76; const c = cv.getContext('2d'), t = [ni ? '步 ' + ni : '', nc ? '騎 ' + nc : ''].filter(Boolean).join('　'); c.fillStyle = side === 'red' ? '#b3261e' : '#1f4e9c'; c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.roundRect ? c.roundRect(4, 6, 212, 64, 32) : c.rect(4, 6, 212, 64); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '800 38px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 110, 40);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(3.6, 1.25, 1); sp.renderOrder = 20; const [x, z] = ND[node]; sp.position.set(x, Y(x, z) + (node.endsWith('C') ? 5.4 : 3.9), z); scene.add(sp); }
-  for (const [side, node, ni, nc, o] of [['red', 'rC', 6, 0, { flag: true }], ['red', 'nh', 0, 2, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]]) { squad(side, node, ni, nc, o); badge(side, node, ni, nc); }
-  orderArrow('red', ['nh', 'nw', 'ne'], '騎兵 2'); orderArrow('red', ['rC', 'gp'], '步卒 2'); orderArrow('blue', ['bs', 'ds'], '步卒 1　騎兵 2');
-  for (const [a, b] of ROADS) { const [x1, z1] = ND[a], [x2, z2] = ND[b]; cart((x1 + x2) / 2 + 0.2, (z1 + z2) / 2 + 0.2, Math.atan2(-(z2 - z1), x2 - x1)); }
+  const SQ = [['red', 'rC', 6, 0, { flag: true }], ['red', 'nh', 0, 2, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]];
+  for (const [side, node, ni, nc, o] of SQ) { if (POV && side !== POV) continue; squad(side, node, ni, nc, o); badge(side, node, ni, nc); }
+  if (POV) {   // 某一方看到的畫面：只看得到自己部隊所在與相鄰的點位，其餘打問號；敵軍、敵方糧道與糧倉都不畫
+    const seen = new Set(); for (const [side, node] of SQ) if (side === POV) { seen.add(node); for (const [a, b] of [...ROADS, ...TRAILS]) { if (a === node) seen.add(b); if (b === node) seen.add(a); } }
+    for (const n in ND) { if (n.endsWith('D') || seen.has(n)) continue; const cv = document.createElement('canvas'); cv.width = cv.height = 96; const c = cv.getContext('2d'); c.fillStyle = 'rgba(55,62,78,.82)'; c.beginPath(); c.arc(48, 48, 42, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff'; c.font = '800 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('？', 48, 52);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(2.3, 2.3, 1); sp.renderOrder = 15; const [x, z] = ND[n]; sp.position.set(x, Y(x, z) + (n.endsWith('C') ? 4.2 : 1.7), z); scene.add(sp); } }
+  if (POV !== 'blue') { orderArrow('red', ['nh', 'nw', 'ne'], '騎兵 2'); orderArrow('red', ['rC', 'gp'], '步卒 2'); } if (POV !== 'red') orderArrow('blue', ['bs', 'ds'], '步卒 1　騎兵 2');
+  for (const [a, b] of ROADS) { if (HIDE && a[0] === HIDE) continue; const [x1, z1] = ND[a], [x2, z2] = ND[b]; cart((x1 + x2) / 2 + 0.2, (z1 + z2) / 2 + 0.2, Math.atan2(-(z2 - z1), x2 - x1)); }
   }
   drawOverlay(); frame();
-  document.getElementById('cap').innerHTML = `<b>${S.name}</b>${S.note}`;
+  document.getElementById('cap').innerHTML = `<b>${S.name}${POV ? (POV === 'red' ? '：紅軍同學看到的畫面' : '：藍軍同學看到的畫面') : ''}</b>${POV ? '只看得到自己的部隊和相鄰一格；打問號的點位看不到；敵軍、敵方的糧道與糧倉都不顯示。' : S.note}`;
   [...document.querySelectorAll('#bar button')].forEach(b => b.classList.toggle('on', +b.dataset.i === idx));
 }
 function drawOverlay() {
