@@ -4,7 +4,9 @@ const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const pos = n => { const p = NODES[n]; return [p.x, p.y]; };
-const CUTPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [72, -2], bR1: [0, 34] }, SUPPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [0, -32], bR1: [0, 34] };   // 「糧道被截」標籤與糧車演出字幕的位置
+const CUTPOS = { rR2: [0, 34], rR1: [0, 34], bR2: [72, -2], bR1: [0, 34] }, SUPPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [0, -32], bR1: [0, 34] };
+// 棋子旁的小標籤（築壘中／被隔開）放哪裡：地名在上方的點位放下面，其餘放上面；糧道附近另外錯開
+const TAGPOS = n => ({ rR2: [46, -20], rR1: [48, -18], bR2: [-46, -18], bR1: [46, -6] }[n] || (NODES[n].lab[1] < 0 ? [0, 27] : [0, -25]));   // 「糧道被截」標籤與糧車演出字幕的位置
 const man = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><line x1="4" y1="-12" x2="4" y2="6" stroke="${c}" stroke-width="1.2"/><circle cx="0" cy="-7" r="3" fill="${c}"/><path d="M-3.6 6 L-2.6 -3.6 L2.6 -3.6 L3.6 6 Z" fill="${c}"/></g>`;
 const horse = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M-4.2 3 L-4.8 8 M-1.6 3.6 L-1.6 8 M2 3.6 L2 8 M4.6 3 L5.2 8" stroke="${c}" stroke-width="1.5"/><ellipse cx="0" cy="1" rx="6.8" ry="3.5" fill="${c}"/><path d="M4.6 -0.6 L8.8 -6.2 L11 -4.4 L7.6 0.8 Z" fill="${c}"/><circle cx="-0.6" cy="-6.6" r="2.6" fill="${c}"/><path d="M-2.6 -4 L1.4 -4 L1.9 0 L-3 0 Z" fill="${c}"/></g>`;
 const cartG = (x, y, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M-6.5 -5 Q-3.2 -11 0 -5 Q3.2 -11 6.5 -5 Z" fill="#f3d98c" stroke="#6b4a12" stroke-width=".8"/><rect x="-8.5" y="-5" width="17" height="7.5" rx="1.5" fill="#d9a441" stroke="#6b4a12" stroke-width="1"/><circle cx="-4.6" cy="4" r="2.7" fill="#6b4a12"/><circle cx="4.6" cy="4" r="2.7" fill="#6b4a12"/></g>`;
@@ -61,7 +63,8 @@ export function boardSvg(o) {
   if (o.sel) { const [x, y] = P(o.sel); s += `<circle cx="${x}" cy="${y}" r="31" fill="none" stroke="#e0a100" stroke-width="3.5"/>`; }
   for (const n of o.targets || []) { const [x, y] = P(n); s += `<circle class="pulse" cx="${x}" cy="${y}" r="27" fill="#ffd54a33" stroke="#e0a100" stroke-width="3" stroke-dasharray="6 5"/>`; }
   // 棋子
-  for (const sd of ['red', 'blue']) for (const n in (o.units[sd] || {})) { const u = o.units[sd][n]; if (!u || u.inf + u.cav <= 0) continue; const [x, y] = P(n); s += chip(x, y, sd, u.inf, u.cav, u.dug && NODES[n].kind !== 'camp'); if (u.iso) s += pill(x, y - 25, '被隔開．斷糧', '#52606d'); }
+  for (const sd of ['red', 'blue']) for (const n in (o.units[sd] || {})) { const u = o.units[sd][n]; if (!u || u.inf + u.cav <= 0) continue; const [x, y] = P(n); s += chip(x, y, sd, u.inf, u.cav, u.dug && NODES[n].kind !== 'camp'); const [tx, ty] = TAGPOS(n), k = NODES[n].kind;
+    if (u.iso) s += pill(x + tx, y + ty, '被隔開', '#52606d', 'lab bldtag'); else if (!u.dug && k !== 'camp' && k !== 'ford' && o.tags !== false) s += pill(x + tx, y + ty, '築壘中', '#8a6a3a', 'lab bldtag'); }
   // 命令箭頭
   for (const od of o.orders || []) { let a = od.from; for (const b of od.path) { const [x1, y1] = P(a), [x2, y2] = P(b), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d, off = od.side === 'red' ? 5 : -5;
       s += `<line x1="${(x1 + ux * 22 - uy * off).toFixed(1)}" y1="${(y1 + uy * 22 + ux * off).toFixed(1)}" x2="${(x2 - ux * 27 - uy * off).toFixed(1)}" y2="${(y2 - uy * 27 + ux * off).toFixed(1)}" stroke="${C[od.side]}" stroke-width="4.5" stroke-linecap="round" marker-end="url(#ah-${od.side})" opacity=".95"/>`; a = b; }
@@ -76,6 +79,7 @@ function tween(ms, fn, ctl) { return new Promise(res => { const t0 = performance
 export async function playEvents(box, steps, cap, ctl, draw) {
   const svgOf = () => box.querySelector('svg'), add = html => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = html; svgOf().querySelector('#fx').appendChild(g); return g; };
   const burst = (n, t, fill, dy = -34, dx = 0) => { const [x, y] = pos(n); return add(`<g class="burst"><circle cx="${x}" cy="${y}" r="30" fill="${fill}" opacity=".28"/>${pill(x + dx, y + dy, t, fill)}</g>`); };
+  const draw0 = draw; draw = st => { draw0(st); svgOf().querySelectorAll('.bldtag').forEach(el => el.remove()); };   // 演出時不顯示棋子旁的小標籤，免得和字幕疊在一起
   let stage = 'before'; draw(stage);
   for (let i = 0; i < steps.length && !ctl.stop; i++) {
     const st = steps[i], B = () => svgOf().dataset.bottom; cap(st.t, i, steps.length);
@@ -105,5 +109,5 @@ export async function playEvents(box, steps, cap, ctl, draw) {
     await ctl.wait(1400 + Math.min(2800, st.t.length * 36));
     const fx = svgOf().querySelector('#fx'); if (fx) fx.innerHTML = '';
   }
-  draw('after');
+  draw0('after');
 }
