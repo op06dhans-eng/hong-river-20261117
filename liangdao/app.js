@@ -1,6 +1,6 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
 import * as R from './rules.js?v=6';
-import { boardSvg, playEvents } from './map.js?v=6';
+import { boardSvg, playEvents } from './map.js?v=7';
 import * as B from './bots.js?v=6';
 
 const $ = s => document.querySelector(s);

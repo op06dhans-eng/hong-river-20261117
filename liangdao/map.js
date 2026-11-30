@@ -4,6 +4,7 @@ const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const pos = n => { const p = NODES[n]; return [p.x, p.y]; };
+const CUTPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [72, -2], bR1: [0, 34] }, SUPPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [0, -32], bR1: [0, 34] };   // 「糧道被截」標籤與糧車演出字幕的位置
 const man = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><line x1="4" y1="-12" x2="4" y2="6" stroke="${c}" stroke-width="1.2"/><circle cx="0" cy="-7" r="3" fill="${c}"/><path d="M-3.6 6 L-2.6 -3.6 L2.6 -3.6 L3.6 6 Z" fill="${c}"/></g>`;
 const horse = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M-4.2 3 L-4.8 8 M-1.6 3.6 L-1.6 8 M2 3.6 L2 8 M4.6 3 L5.2 8" stroke="${c}" stroke-width="1.5"/><ellipse cx="0" cy="1" rx="6.8" ry="3.5" fill="${c}"/><path d="M4.6 -0.6 L8.8 -6.2 L11 -4.4 L7.6 0.8 Z" fill="${c}"/><circle cx="-0.6" cy="-6.6" r="2.6" fill="${c}"/><path d="M-2.6 -4 L1.4 -4 L1.9 0 L-3 0 Z" fill="${c}"/></g>`;
 const cartG = (x, y, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M-6.5 -5 Q-3.2 -11 0 -5 Q3.2 -11 6.5 -5 Z" fill="#f3d98c" stroke="#6b4a12" stroke-width=".8"/><rect x="-8.5" y="-5" width="17" height="7.5" rx="1.5" fill="#d9a441" stroke="#6b4a12" stroke-width="1"/><circle cx="-4.6" cy="4" r="2.7" fill="#6b4a12"/><circle cx="4.6" cy="4" r="2.7" fill="#6b4a12"/></g>`;
@@ -54,7 +55,7 @@ export function boardSvg(o) {
   for (const sd of ['red', 'blue']) {
     const at = o.cut ? o.cut[sd] : null, chain = [depot(sd), P(ROAD[sd][0]), P(ROAD[sd][1]), P(CAMP[sd])], stop = at ? (at === ROAD[sd][0] ? 1 : 2) : 3;
     if (o.carts !== false && (sd === B || o.allCarts)) for (let i = 0; i < stop && i < 3; i++) { const a = chain[i], b = chain[i + 1]; if (i + 1 === stop && at) continue; s += cartG((a[0] + b[0]) / 2 + (sd === 'red' ? 17 : -17), (a[1] + b[1]) / 2, .8); }
-    if (at && (sd === B || o.allCarts || o.showFoeCut)) { const [x, y] = P(at); const [dx, dy] = { rR2: [0, 34], rR1: [0, -32], bR2: [72, -2], bR1: [0, 34] }[at] || [0, 34]; s += pill(x + dx, y + dy, '糧道被截', '#a01414'); }
+    if (at && (sd === B || o.allCarts || o.showFoeCut)) { const [x, y] = P(at); const [dx, dy] = CUTPOS[at] || [0, 34]; s += pill(x + dx, y + dy, '糧道被截', '#a01414', 'lab cutpill'); }
   }
   // 選取與可去的點
   if (o.sel) { const [x, y] = P(o.sel); s += `<circle cx="${x}" cy="${y}" r="31" fill="none" stroke="#e0a100" stroke-width="3.5"/>`; }
@@ -74,7 +75,7 @@ function tween(ms, fn, ctl) { return new Promise(res => { const t0 = performance
 // steps：[{ t:字幕, items:[戰報的 m] }]；draw(stage)：重畫地圖（'before'＝這一回合開始時，'after'＝結束時）
 export async function playEvents(box, steps, cap, ctl, draw) {
   const svgOf = () => box.querySelector('svg'), add = html => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = html; svgOf().querySelector('#fx').appendChild(g); return g; };
-  const burst = (n, t, fill, dy = -34) => { const [x, y] = pos(n); return add(`<g class="burst"><circle cx="${x}" cy="${y}" r="30" fill="${fill}" opacity=".28"/>${pill(x, y + dy, t, fill)}</g>`); };
+  const burst = (n, t, fill, dy = -34, dx = 0) => { const [x, y] = pos(n); return add(`<g class="burst"><circle cx="${x}" cy="${y}" r="30" fill="${fill}" opacity=".28"/>${pill(x + dx, y + dy, t, fill)}</g>`); };
   let stage = 'before'; draw(stage);
   for (let i = 0; i < steps.length && !ctl.stop; i++) {
     const st = steps[i], B = () => svgOf().dataset.bottom; cap(st.t, i, steps.length);
@@ -97,7 +98,8 @@ export async function playEvents(box, steps, cap, ctl, draw) {
         const sd = m.side, bottom = B(), chain = [DEPOT[sd], pos(ROAD[sd][0]), pos(ROAD[sd][1]), pos(CAMP[sd])], stop = m.open ? 3 : (m.at === ROAD[sd][0] ? 1 : 2);
         const g = add(cartG(0, 0, 1.25));
         for (let j = 0; j < stop && !ctl.stop; j++) await tween(420, k => g.setAttribute('transform', `translate(${(chain[j][0] + (chain[j + 1][0] - chain[j][0]) * k * (j + 1 === stop && !m.open ? .62 : 1)).toFixed(1)},${(chain[j][1] + (chain[j + 1][1] - chain[j][1]) * k * (j + 1 === stop && !m.open ? .62 : 1)).toFixed(1)})`), ctl);
-        if (m.open) burst(CAMP[sd], '糧車進營', '#1d7a46', 40); else burst(m.at, m.starve ? `斷糧第 ${m.starve} 回合` : `糧車被攔下，存糧剩 ${m.stock}`, '#a01414', 34);
+        svgOf().querySelectorAll('.cutpill').forEach(el => el.remove());   // 演出字幕會寫同一件事，先拿掉靜態標籤免得疊字
+        if (m.open) burst(CAMP[sd], '糧車進營', '#1d7a46', 40); else burst(m.at, m.starve ? `斷糧第 ${m.starve} 回合` : `糧車被攔下，存糧剩 ${m.stock}`, '#a01414', (SUPPOS[m.at] || [0, 34])[1], (SUPPOS[m.at] || [0, 34])[0]);
       }
     }
     await ctl.wait(1400 + Math.min(2800, st.t.length * 36));
