@@ -1,5 +1,5 @@
 // 棋盤地圖：左西右東、上北下南，雙方看到的方向相同。部隊是棋子，站在點位上。
-import { NODES, EDGES, ROAD, CAMP, BOARD, other } from './rules.js?v=5';
+import { NODES, EDGES, ROAD, CAMP, BOARD, other } from './rules.js?v=6';
 const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

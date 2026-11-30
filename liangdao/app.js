@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
-import * as R from './rules.js?v=5';
-import { boardSvg, playEvents } from './map.js?v=5';
-import * as B from './bots.js?v=5';
+import * as R from './rules.js?v=6';
+import { boardSvg, playEvents } from './map.js?v=6';
+import * as B from './bots.js?v=6';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -108,7 +108,7 @@ function rulesHtml(c) {
   return `<ul class="rep">
   <li><b>部隊</b>：雙方各有步卒 ${c.inf}、騎兵 ${c.cav}，一開始都在營壘。步卒一回合走一格；騎兵一回合可以走兩格，而且看得遠。</li>
   <li><b>地圖</b>：左邊是西、右邊是東。紅軍營壘在西，糧從南邊運來；藍軍營壘在東，糧從東北運來。兩軍之間有三條路：正面穿過河谷、北路翻山嶺、南路沿河谷南岸（再往東還能繞到藍軍營壘背後）。</li>
-  <li><b>糧道</b>：糧車每一回合從後方糧倉出發，經過「糧道遠段→糧道近段」進營。<b>敵軍只要站在其中一個點上，糧就進不來。</b></li>
+  <li><b>糧道</b>：糧車每一回合從後方糧倉出發，經過「糧道遠段→糧道近段」進營。<b>敵軍只要站在其中一個點上，糧就進不來。</b>兩個點效果一樣，差別在好不好守：<b>近段</b>緊貼營壘，守方下一回合就能反擊；<b>遠段</b>離營壘 2 格，援兵要走 2 回合才到，截糧的一方來得及築壘。</li>
   <li><b>存糧</b>夠吃 ${c.stock} 回合。糧道被截，每回合少 1；吃完後全軍<b>挨餓，戰力減半</b>；再斷糧 ${c.starve} 回合全軍潰散。糧道打通就恢復。</li>
   <li><b>被隔開</b>：一支部隊和自己的營壘之間被敵軍擋住、沒有別的路可以回去，就拿不到糧：<b>戰力減半</b>，連續 ${c.iso} 回合沒打通就潰散（棋子上會標「被隔開．斷糧」）。出擊前先看背後有沒有可能被抄。</li>
   <li><b>交戰</b>：走進有敵軍的點位就開打，比戰力（人數）。多的一方贏；輸的折損一半並敗退。贏的一方如果對手戰力達到自己的一半，也折損 1 個單位。平手時進攻方退回，雙方各折 1。</li>
@@ -277,7 +277,8 @@ if (role === 'red' || role === 'blue') {
     if (e) { const d = (e.inf + e.cav) * (e.dug ? c.fort : 1) * (R.isFord(n) ? c.ford : 1); notes.push(`有敵軍 ${units(e.inf, e.cav)}${e.dug ? '（有壘）' : ''}，守方戰力約 ${f(d)}；你派去的戰力 ${f(myP)}${R.isFord(sel) ? '（從河谷往上攻減半）' : ''}${v.stock <= 0 ? '（挨餓減半）' : cutOff() ? '（被隔開、挨餓減半）' : ''}：${myP > d ? '打得下來' : '打不下來，會折損一半'}`); warn = myP <= d; }
     else if (!v.see.includes(n)) notes.push('看不到那裡有沒有敵軍');
     if (R.isFord(n)) notes.push('進入河谷：在河谷低處戰力減半');
-    if (R.ROAD[foe].includes(n)) notes.push('敵方糧道：站上去，敵軍的糧就運不進營');
+    if (n === R.ROAD[foe][1]) notes.push('敵方糧道近段：站上去敵軍就斷糧。但這裡緊貼敵營，敵軍下一回合就能出兵反擊，你還來不及築壘');
+    if (n === R.ROAD[foe][0]) notes.push('敵方糧道遠段：站上去敵軍就斷糧。這裡離敵營 2 格，敵軍援兵要走 2 回合才到，你有時間築壘');
     if (n === R.CAMP[foe]) notes.push('敵方營壘：攻下來就贏了，但守軍有壘 ×' + c.fort);
     return { t: notes.join('；'), warn };
   };

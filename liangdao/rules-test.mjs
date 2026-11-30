@@ -28,7 +28,7 @@ const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
 { let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); g = step(g, [], [mv('bC', 'bR2', 4, 0)]); g = step(g, [], [mv('bR2', 'bR1', 4, 0)]);
   ok(g.cut.blue === 'bR1' && g.u.red.bR1?.cav === 1 && g.u.blue.bR2?.inf === 2, '9b 太晚反擊'); }
 // 10 棋盤：16 個點位全部連通；雙方繞到對方糧道遠段的最短路都是 4 格，遠段離自家營壘 2 格
-{ ok(Object.keys(R.NODES).length === 16 && Object.keys(R.NODES).every(n => R.dist('rC', n) < 99), '10 連通'); ok(R.dist('rC', 'bR1') === 4 && R.dist('bC', 'rR1') === 4 && R.dist('bC', 'bR1') === 2 && R.dist('rC', 'rR1') === 2, '10 距離'); }
+{ ok(Object.keys(R.NODES).length === 16 && Object.keys(R.NODES).every(n => R.dist('rC', n) < 99), '10 連通'); ok(R.dist('rC', 'bR1') === 4 && R.dist('bC', 'rR1') === 4 && R.dist('bC', 'bR1') === 2 && R.dist('rC', 'rR1') === 2 && R.dist('rC', 'bR2') === 4 && R.dist('bC', 'rR2') === 4, '10 距離'); }
 // 11 被隔開算斷糧：藍軍 6 步卒出擊到前哨高地，紅軍騎兵從南路插到藍營前緣，藍軍回不了營
 { let g = R.newGame(); g = step(g, [mv('rC', ['rR2', 'rw'], 0, 2)], [mv('bC', 'bq', 6, 0)]); g = step(g, [mv('rw', 'ds', 0, 2)], [mv('bq', 'dv', 6, 0)]); g = step(g, [mv('ds', 'bq', 0, 2)], [mv('dv', 'gp', 6, 0)]);
   ok(g.iso.blue.gp === 1 && !R.linked(g, 'blue', 'gp') && R.viewFor(g, 'blue').mine.gp.iso === 1 && !g.iso.red.bq, '11 被隔開');

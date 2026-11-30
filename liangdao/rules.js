@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
 // 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→營壘」這條糧道運上來。
 // 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
-export const VERSION = 5;
+export const VERSION = 6;
 export const DEFAULTS = {
   inf: 8, cav: 2,      // 步卒、騎兵（單位數）
   turns: 12,           // 回合上限
@@ -20,14 +20,14 @@ const N = (own, kind, x, y, name, lab) => ({ own, kind, x, y, name, lab });
 export const BOARD = { w: 460, h: 440, depot: { red: [118, 424], blue: [424, 14] } };
 export const NODES = {
   rC: N('red', 'camp', 66, 250, '紅軍營壘', [10, 44, 'end']), rR2: N('red', 'road2', 88, 322, '紅軍糧道近段', [-25, 4, 'end']), rR1: N('red', 'road1', 102, 384, '紅軍糧道遠段', [26, 4, 'start']),
-  bC: N('blue', 'camp', 360, 166, '藍軍營壘', [0, 42, 'middle']), bR2: N('blue', 'road2', 360, 98, '藍軍糧道近段', [-25, 4, 'end']), bR1: N('blue', 'road1', 380, 38, '藍軍糧道遠段', [-26, 4, 'end']),
+  bC: N('blue', 'camp', 360, 166, '藍軍營壘', [0, 42, 'middle']), bR2: N('blue', 'road2', 360, 98, '藍軍糧道近段', [-20, 22, 'end']), bR1: N('blue', 'road1', 380, 38, '藍軍糧道遠段', [-26, 4, 'end']),
   gp: N(null, 'hill', 150, 214, '前哨高地', [0, 34, 'middle']), dv: N(null, 'ford', 226, 206, '河谷', [0, -22, 'middle']), bq: N(null, 'hill', 296, 190, '藍營前緣', [0, 34, 'middle']),
   lw: N(null, 'hill', 58, 128, '西北坡', [0, -26, 'middle']), nw: N(null, 'hill', 150, 64, '北嶺西段', [0, -26, 'middle']), ne: N(null, 'hill', 258, 56, '北嶺東段', [0, -26, 'middle']),
   rw: N(null, 'hill', 190, 334, '南坡', [0, 34, 'middle']), ds: N(null, 'hill', 274, 292, '河谷南岸', [0, 34, 'middle']), em: N(null, 'hill', 350, 322, '東山道', [0, 34, 'middle']), er: N(null, 'hill', 418, 214, '東嶺', [0, 34, 'middle']),
 };
 export const EDGES = [['rR1', 'rR2'], ['rR2', 'rC'], ['bR1', 'bR2'], ['bR2', 'bC'],
   ['rC', 'gp'], ['gp', 'dv'], ['dv', 'bq'], ['bq', 'bC'],                    // 正面
-  ['rC', 'lw'], ['lw', 'nw'], ['nw', 'ne'], ['ne', 'bR1'], ['ne', 'bq'],      // 北路：繞到藍軍背後的糧道遠段
+  ['rC', 'lw'], ['lw', 'nw'], ['nw', 'ne'], ['ne', 'bR1'], ['ne', 'bR2'], ['ne', 'bq'],   // 北路：北嶺東段同時通到藍軍糧道遠段與近段
   ['rR2', 'rw'], ['rR1', 'rw'], ['rw', 'ds'], ['ds', 'bq'],                  // 南路：南坡同時通到紅軍糧道近段與遠段
   ['ds', 'em'], ['em', 'er'], ['er', 'bR1']];                                 // 東路
 export const ADJ = {}; for (const k in NODES) ADJ[k] = [];

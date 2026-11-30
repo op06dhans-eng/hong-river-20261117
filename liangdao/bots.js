@@ -1,14 +1,14 @@
 // 電腦對手：只用自己這一方看得到的資訊（和真人玩家一樣）下令
-import * as R from './rules.js?v=5';
+import * as R from './rules.js?v=6';
 const cnt = u => (u ? u.inf + u.cav : 0);
 function path(a, b) { if (a === b) return []; const prev = { [a]: null }, q = [a]; while (q.length) { const x = q.shift(); for (const y of R.ADJ[x]) if (!(y in prev)) { prev[y] = x; if (y === b) { const p = [y]; let k = x; while (k !== a) { p.unshift(k); k = prev[k]; } return p; } q.push(y); } } return []; }
-// 奇兵路線（終點是敵方糧道）：near＝主要路線，deep＝另一條路（只派騎兵）
-const ROUTES = { red: { near: ['lw', 'nw', 'ne', 'bR1'], deep: ['rw', 'ds', 'em', 'er', 'bR1'] }, blue: { near: ['bq', 'ds', 'rw', 'rR1'], deep: ['bq', 'ds', 'rw', 'rR2'] } };
+// 奇兵路線（終點是敵方糧道）：near＝截遠段，deep＝截近段（只派騎兵）
+const ROUTES = { red: { near: ['lw', 'nw', 'ne', 'bR1'], deep: ['lw', 'nw', 'ne', 'bR2'] }, blue: { near: ['bq', 'ds', 'rw', 'rR1'], deep: ['bq', 'ds', 'rw', 'rR2'] } };
 const FRONT = { red: ['gp', 'dv', 'bq'], blue: ['bq', 'dv', 'gp'] };
 export const PLANS = {
   '輕騎奔襲（騎兵繞到敵後截糧道遠段，步卒守營護糧）': { flank: 'near', cav: 'raid', inf: 0, guard1: 2, keep: 4, assault: 'hungry' },
   '重兵迂迴（騎兵加四個步卒繞到敵後）': { flank: 'near', cav: 'raid', inf: 4, guard1: 0, keep: 3, assault: 'hungry' },
-  '輕騎另路（騎兵改走另一條路截糧）': { flank: 'deep', cav: 'raid', inf: 0, guard1: 0, keep: 4, assault: 'hungry' },
+  '輕騎截近段（騎兵改截緊貼敵營的糧道近段）': { flank: 'deep', cav: 'raid', inf: 0, guard1: 0, keep: 4, assault: 'hungry' },
   '堅壁護糧（分兵駐守糧道，騎兵留作預備隊）': { flank: 'near', cav: 'home', inf: 0, guard1: 2, guard2: 2, keep: 4, assault: 'never' },
   '龜縮（全軍守營，糧道被截才出兵）': { flank: 'near', cav: 'home', inf: 0, guard1: 0, keep: 6, assault: 'never' },
   '正面強攻（主力穿過河谷強攻敵營）': { flank: 'near', cav: 'home', inf: 0, guard1: 0, keep: 2, assault: 'always' },
