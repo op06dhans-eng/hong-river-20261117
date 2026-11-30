@@ -16,7 +16,15 @@ const north = (g, b1 = [], b2 = []) => { g = step(g, [mv('rC', ['lw', 'nh'], 0, 
 { let g = R.newGame(); g = step(g, [mv('rC', 'gp', 4, 0)], [mv('bC', 'bq', 3, 0)]); g = step(g, [mv('gp', 'dv', 4, 0)]); g = step(g, [], [mv('bq', 'dv', 3, 0)]);
   ok(g.u.blue.dv?.inf === 2 && g.u.red.gp?.inf === 2 && g.lost.red === 2 && g.lost.blue === 1, '5 擊敵於河谷'); ok(!R.hasDug(g, 'blue', 'dv'), '5 河谷不能築壘'); }
 // 6 同時趕到同一點、路上迎面相遇
-{ let g = R.newGame(); g = step(g, [mv('rC', 'gp', 3, 0)], [mv('bC', 'bq', 5, 0)]); g = step(g, [mv('gp', 'dv', 3, 0)], [mv('bq', 'dv', 5, 0)]); ok(g.u.blue.dv?.inf === 4 && g.u.red.gp?.inf === 1 && !g.u.red.dv, '6 同時到河谷');
+{ let g = R.newGame(); g = step(g, [mv('rC', 'gp', 3, 0)], [mv('bC', 'bq', 5, 0)]); g = step(g, [mv('gp', 'dv', 3, 0)], [mv('bq', 'dv', 5, 0)]); ok(!g.u.blue.dv && !g.u.red.dv && g.u.red.gp?.inf === 3 && g.u.blue.bq?.inf === 5 && g.lost.red + g.lost.blue === 0 && g.meet.includes('dv'), '6 第一次同時到河谷：不打，各自退回');
+  g = step(g, [mv('gp', 'dv', 3, 0)], [mv('bq', 'dv', 5, 0)]); ok(g.u.blue.dv?.inf === 4 && g.u.red.gp?.inf === 1 && !g.u.red.dv, '6 第二次又同時到河谷：打');
+  // 6c 先看到才會打：騎兵走到第二格才迎面撞見（出發時互相沒看到）→ 不交戰、各自停下；下一回合雙方再往前才打
+  g = R.newGame(); g = step(g, [mv('rC', 'rR2', 0, 2)], [mv('bC', ['bq', 'bs'], 0, 2)]); g = step(g, [mv('rR2', ['rw', 'ds'], 0, 2)], [mv('bs', ['ds', 'rw'], 0, 2)]);
+  ok(g.u.red.rw?.cav === 2 && g.u.blue.ds?.cav === 2 && g.lost.red + g.lost.blue === 0 && R.viewFor(g, 'red').enemy.ds && g.log.at(-1).lines.some(l => l.m && l.m.k === 'meet'), '6c 半路撞見不交戰');
+  g = step(g, [mv('rw', 'ds', 0, 2)], [mv('ds', 'rw', 0, 2)]); ok(g.lost.red === 1 && g.lost.blue === 1, '6c 看到之後雙方再往前：交戰');
+  // 6d 騎兵第二格走進出發時看不到的敵軍：停在前一格，不交戰
+  g = R.newGame(); g = step(g, [mv('rC', 'gp', 3, 0)], [mv('bC', 'bq', 0, 2)]); g = step(g, [], [mv('bq', ['dv', 'gp'], 0, 2)]); ok(g.u.blue.dv?.cav === 2 && g.u.red.gp?.inf === 3 && g.lost.red + g.lost.blue === 0, '6d 走近才發現：停下');
+  g = step(g, [], [mv('dv', 'gp', 0, 2)]); ok(g.lost.blue >= 1, '6d 看到之後再進攻：交戰');
   g = R.newGame(); g = step(g, [mv('rC', 'gp', 3, 0)]); g = step(g, [mv('gp', 'dv', 3, 0)], [mv('bC', 'bq', 3, 0)]); g = step(g, [mv('dv', 'bq', 3, 0)], [mv('bq', 'dv', 3, 0)]); ok(g.u.red.dv?.inf === 1 && g.u.blue.bq?.inf === 2, '6 路上相遇（紅在河谷減半）'); }
 // 7 攻下空虛的本陣即勝
 { let g = R.newGame(); for (const [a, b] of [['rC', 'gp'], ['gp', 'dv']]) g = step(g, [mv(a, b, 8, 0)]); g = step(g, [mv('dv', 'bq', 8, 0)], [mv('bC', 'bR2', 8, 2)]); g = step(g, [mv('bq', 'bC', 8, 0)]); ok(g.status === 'red_win' && g.how === 'camp', '7 奪營'); }

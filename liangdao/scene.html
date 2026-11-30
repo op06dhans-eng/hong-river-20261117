@@ -343,7 +343,8 @@ function build(idx) {
         for (const x of st.items) { const loss = x.loss ? [x.loss.red ? `紅軍 −${x.loss.red}` : '', x.loss.blue ? `藍軍 −${x.loss.blue}` : ''].filter(Boolean).join('　') : '';
           if (x.k === 'battle' && ND[x.node]) tmp.push(note(x.node, (x.v || '交戰') + (loss ? `（${loss}）` : ''), x.win ? TEAM[x.win] : '#52606d', 7.6));
           else if (x.k === 'clash' && ND[x.a]) tmp.push(note(x.a, (x.v || '遭遇戰') + (loss ? `（${loss}）` : ''), x.win ? TEAM[x.win] : '#52606d', 7.6));
-          else if (x.k === 'retreat' && ND[x.to]) tmp.push(note(x.to, '敗兵退到這裡', '#52606d'));
+          else if (x.k === 'meet' && ND[x.node || x.a]) { tmp.push(note(x.node || x.a, '遭遇：沒有交戰', '#52606d', 7.6)); if (x.b && ND[x.b]) tmp.push(note(x.b, '遭遇', '#52606d', 7.6)); }
+          else if (x.k === 'retreat' && ND[x.to]) tmp.push(note(x.to, x.soft ? '退到這裡' : '敗兵退到這裡', '#52606d'));
           else if (x.k === 'rout' && ND[x.node]) tmp.push(note(x.node, '潰散', '#52606d'));
           else if (x.k === 'iso' && ND[x.node]) tmp.push(note(x.node, `被孤立第 ${x.t} 回合`, '#52606d'));
           else if (x.k === 'supply') { const camp = x.side === 'red' ? 'rC' : 'bC'; if (x.open) tmp.push(note(camp, '糧車進本陣', '#1d7a46', 8.2)); else if (ND[x.at]) tmp.push(note(x.at, x.starve ? `斷糧第 ${x.starve} 回合` : `糧車被攔下，存糧剩 ${x.stock}`, '#a01414', 8.6)); } }

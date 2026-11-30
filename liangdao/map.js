@@ -1,5 +1,5 @@
 // 棋盤地圖：左西右東、上北下南，雙方看到的方向相同。部隊是棋子，站在點位上。
-import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=11';
+import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=12';
 const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -103,8 +103,9 @@ export async function playEvents(box, steps, cap, ctl, draw) {
       const lossT = m.loss ? [m.loss.red ? `紅軍 −${m.loss.red}` : '', m.loss.blue ? `藍軍 −${m.loss.blue}` : ''].filter(Boolean).join('　') : '';   // 交戰：誰勝（用勝方的顏色）、各折損多少
       if (m.k === 'battle') { burst(m.node, m.v || '交戰', m.win ? C[m.win] : '#52606d', -34, 0, 1.45); if (lossT) burst(m.node, lossT, '#2e3440', 36); }
       else if (m.k === 'clash') { burst(m.a, m.v || '遭遇戰', m.win ? C[m.win] : '#52606d', -34, 0, 1.45); burst(m.b, '遭遇戰', '#52606d'); if (lossT) burst(m.a, lossT, '#2e3440', 36); }
+      else if (m.k === 'meet') { burst(m.node || m.a, '遭遇：沒有交戰', '#52606d', -34, 0, 1.25); if (m.b) burst(m.b, '遭遇', '#52606d'); }
       else if (m.k === 'rout') burst(m.node, '潰散', '#52606d', 34);
-      else if (m.k === 'retreat') burst(m.to, '敗兵退到這裡', '#52606d', 34);
+      else if (m.k === 'retreat') burst(m.to, m.soft ? '退到這裡' : '敗兵退到這裡', '#52606d', 34);
       else if (m.k === 'iso') burst(m.node, `被孤立第 ${m.t} 回合`, '#52606d', 34);
       else if (m.k === 'supply') {
         const sd = m.side, bottom = B(), chain = [DEPOT[sd], pos(ROAD[sd][0]), pos(ROAD[sd][1]), pos(CAMP[sd])], stop = m.open ? 3 : (m.at === ROAD[sd][0] ? 1 : 2);

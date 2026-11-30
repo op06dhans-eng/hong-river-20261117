@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
 // 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→本陣」這條糧道運上來。
 // 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
-export const VERSION = 11;
+export const VERSION = 12;
 export const DEFAULTS = {
   inf: 8, cav: 2,      // 步卒、騎兵（單位數）
   turns: 12,           // 回合上限
@@ -99,6 +99,11 @@ export function resolveTurn(prev, ordersIn, lean = false) {
   const power = (s, n, i, c, defending, hg) => (i + c) * (hg ? cfg.hungry : 1) * (isFord(n) ? cfg.ford : 1) * (defending && hasDug(g, s, n) ? cfg.fort : 1);
   const why = (s, n, defending) => [defending && hasDug(g, s, n) ? `有壘 ×${cfg.fort}` : '', isFord(n) ? `人在河谷低處 ×${cfg.ford}` : '', H(s, n) ? `${iso0[s][n] && !hungry[s] ? '被孤立、' : ''}斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、');
   const battles = [];
+  // 先看到，才會打：出發時就看得到那裡有敵軍，走過去才算進攻；半路才撞見的，先停下來、不交戰，下一回合再決定
+  const knew = (s, n) => sight0[s].has(n) && (startHad[other(s)][n] || 0) > 0;
+  const meet0 = new Set(g.meet || []), meetNow = [];   // meet：上一回合雙方同時趕到、各自退回的點位（這一回合又同時趕到，就打）
+  const sumOf = L => L.reduce((t, x) => ({ inf: t.inf + x.inf, cav: t.cav + x.cav }), { inf: 0, cav: 0 });
+  const NEXT = '現在互相看得到了；下一回合誰再往前，就是進攻。';
   // 每一方的移動群
   const groups = []; for (const s of S) for (const o of O[s]) groups.push({ side: s, at: o.from, from: o.from, hg: H(s, o.from), path: o.path, inf: o.inf, cav: o.cav, engaged: false, moves: [] });
   for (const grp of groups) movedOut[grp.side][grp.at] = (movedOut[grp.side][grp.at] || 0) + grp.inf + grp.cav;
@@ -113,6 +118,12 @@ export function resolveTurn(prev, ordersIn, lean = false) {
       if (done.has(a) || a.side !== 'red') continue;
       const A = mv.filter(x => x.side === 'red' && x.org === a.org && x.to === a.to), B = mv.filter(x => x.side === 'blue' && x.org === a.to && x.to === a.org);
       if (!B.length) continue;
+      if (!(knew('red', a.to) && knew('blue', a.org))) {   // 出發時互相沒看到（騎兵走到第二格才撞見）：不打，各自停在撞見前的那一格
+        [...A, ...B].forEach(x => { done.add(x); x.engaged = true; }); const ra = sumOf(A), rb = sumOf(B);
+        say(`【遭遇：沒有交戰】紅軍（${ustr(ra.inf, ra.cav)}）從${nodeName(a.org)}、藍軍（${ustr(rb.inf, rb.cav)}）從${nodeName(a.to)}出發，在半路迎面遇上。出發時雙方都沒看到對方，所以都停下來，各自退回${nodeName(a.org)}和${nodeName(a.to)}。${NEXT}`, 'all', { k: 'meet', a: a.org, b: a.to });
+        for (const x of [...A, ...B]) retreats.push({ side: x.side, to: x.org, inf: x.inf, cav: x.cav, back: true, soft: true });
+        continue;
+      }
       [...A, ...B].forEach(x => { done.add(x); x.engaged = true; }); const L0 = { ...g.lost }, LS = () => ({ red: g.lost.red - L0.red, blue: g.lost.blue - L0.blue }), V = (h, v) => h.replace('】', `：${v}】`);
       const sum = L => L.reduce((t, x) => ({ inf: t.inf + x.inf, cav: t.cav + x.cav }), { inf: 0, cav: 0 });
       const ra = sum(A), rb = sum(B), pa = power('red', a.org, ra.inf, ra.cav, false, A[0].hg), pb = power('blue', a.to, rb.inf, rb.cav, false, B[0].hg);
@@ -142,6 +153,17 @@ export function resolveTurn(prev, ordersIn, lean = false) {
       const backHome = s => { for (const x of come[s]) { retreats.push({ side: s, to: x.org, inf: x.inf, cav: x.cav, back: true }); x.engaged = true; x.inf = x.cav = 0; } };
       const note = s => (def === s ? why(s, n, true) : [wet(s) ? `從河谷往上攻 ×${cfg.ford}` : '', come[s].some(x => x.hg) ? `${hungry[s] ? '' : '被孤立、'}斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、'));
       const desc = s => `${sideName(s)}（${ustr(T[s].inf, T[s].cav)}，戰力 ${fmt(P[s])}${note(s) ? '：' + note(s) : ''}）`;
+      const softBack = s => { for (const x of come[s]) { x.moves.pop(); retreats.push({ side: s, to: x.org, inf: x.inf, cav: x.cav, back: true, soft: true }); x.engaged = true; x.inf = x.cav = 0; } };
+      if (def && !knew(other(def), n)) {   // 走近才發現那裡有敵軍：不打，停在前一格
+        const att = other(def), ta = sumOf(come[att]), from = [...new Set(come[att].map(x => nodeName(x.org)))].join('、');
+        for (const x of come[def]) { add(def, n, x.inf, x.cav); x.at = n; }
+        say(`【遭遇：沒有交戰】${sideName(att)}（${ustr(ta.inf, ta.cav)}）從${from}往${nodeName(n)}前進，走近才發現${sideName(def)}（${ustr(T[def].inf, T[def].cav)}）在那裡。出發時沒看到對方，所以先停在${from}，沒有交戰。${NEXT}`, 'all', { k: 'meet', node: n });
+        softBack(att); continue;
+      }
+      if (!def && !meet0.has(n)) {   // 雙方同時趕到一個空的點位：第一次不打，各自退回
+        say(`【遭遇：沒有交戰】紅軍（${ustr(T.red.inf, T.red.cav)}）和藍軍（${ustr(T.blue.inf, T.blue.cav)}）同時趕到${nodeName(n)}。出發時雙方都沒看到對方，所以都停下來，各自退回原地。下一回合如果雙方又同時進到${nodeName(n)}，就會打起來；只有一方進去，就直接占住。`, 'all', { k: 'meet', node: n });
+        softBack('red'); softBack('blue'); meetNow.push(n); continue;
+      }
       battles.push({ node: n });
       for (const s of S) for (const x of come[s]) x.engaged = true;
       const L0 = { ...g.lost }, LS = () => ({ red: g.lost.red - L0.red, blue: g.lost.blue - L0.blue }), V = (h, v) => h.replace('】', `：${v}】`);
@@ -171,13 +193,15 @@ export function resolveTurn(prev, ordersIn, lean = false) {
     // 三、敗退
     for (const r of retreats) {
       if (r.inf + r.cav <= 0) continue;
+      if (r.soft && cnt(g.u[other(r.side)][r.to])) { r.from = r.to; r.back = false; }   // 沒交戰而退回，原地卻被敵軍占了：改退到旁邊沒有敵軍的點位
       let to = r.to;
       if (!r.back) { const e = other(r.side); const cand = ADJ[r.from].filter(m => !cnt(g.u[e][m]) && !(r.avoid || []).includes(m) && m !== CAMP[e]); cand.sort((a, b) => dist(a, CAMP[r.side]) - dist(b, CAMP[r.side])); to = cand[0] || null; }
       if (!to || cnt(g.u[other(r.side)][to])) { g.lost[r.side] += r.inf + r.cav; say(`${sideName(r.side)}敗兵（${ustr(r.inf, r.cav)}）退路被截，全數潰散。`, 'all', { k: 'rout', side: r.side, node: r.from || r.to }); continue; }
-      add(r.side, to, r.inf, r.cav); if (!r.back) say(`${sideName(r.side)}敗兵（${ustr(r.inf, r.cav)}）退到${nodeName(to)}。`, 'all', { k: 'retreat', side: r.side, from: r.from, to });
+      add(r.side, to, r.inf, r.cav); if (!r.back) say(r.soft ? `${sideName(r.side)}（${ustr(r.inf, r.cav)}）原本的位置被敵軍占住，改退到${nodeName(to)}。` : `${sideName(r.side)}敗兵（${ustr(r.inf, r.cav)}）退到${nodeName(to)}。`, 'all', { k: 'retreat', side: r.side, from: r.from, to, soft: !!r.soft });
     }
   }
   for (const s of S) for (const n in g.u[s]) if (!cnt(g.u[s][n])) delete g.u[s][n];
+  g.meet = meetNow;
   // 行軍紀錄（對方看不看得到，看起點與終點在不在視野內）
   const sight1 = { red: sightOf(g, 'red'), blue: sightOf(g, 'blue') };
   if (!lean) { const mvs = []; for (const x of groups) for (const [a, b, i, c] of x.moves) { const e = other(x.side), seen = sight0[e].has(a) || sight1[e].has(b);
