@@ -1,6 +1,6 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
 import * as R from './rules.js?v=8';
-import { boardSvg, playEvents } from './map.js?v=10';
+import { boardSvg, playEvents } from './map.js?v=11';
 import * as B from './bots.js?v=8';
 
 const $ = s => document.querySelector(s);
@@ -335,11 +335,11 @@ if (role === 'red' || role === 'blue') {
       const mine = orders.map((o, i) => [o, i]).filter(([o]) => o.from === sel);
       const leftAfter = r.inf + r.cav - pick.inf - pick.cav;
       tabsEl.innerHTML = '';
-      h = `${alert}<div class="card"><h2>${label(sel)}：這裡還有 ${units(r.inf, r.cav)}${u.dug ? '（有壘）' : ''}</h2>
+      h = `${alert}<div class="card"><h2>${r.inf + r.cav > 0 ? `${label(sel)}：這裡還有 ${units(r.inf, r.cav)}${u.dug ? '（有壘）' : ''}` : `${label(sel)}：這裡的部隊都已經下令`}</h2>
         ${r.inf + r.cav > 0 ? `<div class="step"><div class="lab">派出步卒<div class="sub">一回合走一格</div></div><div class="ctl"><button data-p="inf" data-d="-1" ${pick.inf <= 0 ? 'disabled' : ''}>−</button><b>${pick.inf}</b><button data-p="inf" data-d="1" ${pick.inf >= r.inf ? 'disabled' : ''}>＋</button></div></div>
         <div class="step"><div class="lab">派出騎兵<div class="sub">只派騎兵時一回合可走兩格</div></div><div class="ctl"><button data-p="cav" data-d="-1" ${pick.cav <= 0 ? 'disabled' : ''}>−</button><b>${pick.cav}</b><button data-p="cav" data-d="1" ${pick.cav >= r.cav ? 'disabled' : ''}>＋</button></div></div>
         ${pick.inf + pick.cav <= 0 ? '<div class="hint">先用 ＋ 選要派幾個，再選目的地。不派的就留在原地駐守。</div>' : `<div class="hint ${sel === R.CAMP[me] && leftAfter <= 0 ? 'bad' : ''}">${sel === R.CAMP[me] && leftAfter <= 0 ? '營壘會沒有人守——敵軍一進來就輸了！' : `派出 ${units(pick.inf, pick.cav)}，這裡留下 ${leftAfter} 個單位。`}<b>點地圖上發亮的點位</b>，或按下面的目的地：</div>
-          ${tg.map(n => { const d = destNote(n); return `<button class="dest ${d.warn ? 'warn' : ''}" data-go="${n}">→ ${label(n)}${R.ADJ[sel].includes(n) ? '' : '（騎兵走兩格）'}${d.t ? `<small>${esc(d.t)}</small>` : ''}</button>`; }).join('')}`}` : '<div class="sub">這裡的部隊都已經下了命令。</div>'}
+          ${tg.map(n => { const d = destNote(n); return `<button class="dest ${d.warn ? 'warn' : ''}" data-go="${n}">→ ${label(n)}${R.ADJ[sel].includes(n) ? '' : '（騎兵走兩格）'}${d.t ? `<small>${esc(d.t)}</small>` : ''}</button>`; }).join('')}`}` : '<div class="sub">地圖上半透明的棋子，就是他們這一回合要去的地方。想改的話，按下面的「取消」，部隊會回到這裡，再重新下令。</div>'}
         ${mine.length ? `<ul class="olist">${mine.map(([o, i]) => `<li><span>→ ${o.path.map(label).join(' → ')}：${units(o.inf, o.cav)}</span><button data-del="${i}">取消</button></li>`).join('')}</ul>` : ''}
         <button class="btn" data-a="unsel" style="margin-top:10px;width:100%">好了，看別的地方</button></div>`;
     } else {
@@ -365,7 +365,7 @@ if (role === 'red' || role === 'blue') {
   mapbox.addEventListener('click', e => {
     const hsp = e.target.closest('.hot'); if (!hsp || !v || playing || sent()) return; const n = hsp.dataset.node;
     if (sel && n !== sel && go(n)) { render(); return; }
-    if (v.mine[n]) { if (sel === n) sel = null; else select(n); } else { sel = null; if (v.enemy[n]) toast(`敵軍 ${units(v.enemy[n].inf, v.enemy[n].cav)}${v.enemy[n].dug ? '（有壘）' : ''}`, '#52606d'); else toast(v.see.includes(n) ? `${label(n)}：沒有部隊` : `${label(n)}：看不到`, '#52606d'); }
+    if (v.mine[n]) { if (sel === n) sel = null; else select(n); } else { sel = null; if (v.enemy[n]) toast(`敵軍 ${units(v.enemy[n].inf, v.enemy[n].cav)}${v.enemy[n].dug ? '（有壘）' : ''}`, '#52606d'); else { const inc = orders.filter(o => o.path[o.path.length - 1] === n); if (inc.length) { tab = 'orders'; toast(`${label(n)}：你已經下令 ${inc.map(o => units(o.inf, o.cav) + '（從' + label(o.from) + '）').join('、')} 到這裡。要改請在下面按「取消」`, '#52606d'); } else toast(v.see.includes(n) ? `${label(n)}：這裡沒有我方部隊。先點自己的棋子，再點要去的地方` : `${label(n)}：看不到`, '#52606d'); } }
     render(); pane.scrollTop = 0;
   });
   pane.addEventListener('click', e => {

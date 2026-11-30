@@ -67,12 +67,15 @@ export function boardSvg(o) {
   if (o.sel) { const [x, y] = P(o.sel); s += `<circle cx="${x}" cy="${y}" r="31" fill="none" stroke="#e0a100" stroke-width="3.5"/>`; }
   for (const n of o.targets || []) { const [x, y] = P(n); s += `<circle class="pulse" cx="${x}" cy="${y}" r="27" fill="#ffd54a33" stroke="#e0a100" stroke-width="3" stroke-dasharray="6 5"/>`; }
   // 棋子
-  for (const sd of ['red', 'blue']) for (const n in (o.units[sd] || {})) { const u = o.units[sd][n]; if (!u || u.inf + u.cav <= 0) continue; const [x, y] = P(n); s += chip(x, y, sd, u.inf, u.cav, u.dug && NODES[n].kind !== 'camp'); const [tx, ty] = TAGPOS(n), k = NODES[n].kind;
+  // 已經下令要走的部隊，不再畫在原地：原地只畫留下來的，目的地另外畫一個半透明的棋子（見下面的命令箭頭）
+  const out = { red: {}, blue: {} }, occ = {}; for (const od of o.orders || []) { const t = (out[od.side][od.from] ||= { inf: 0, cav: 0 }); t.inf += od.inf; t.cav += od.cav; }
+  for (const sd of ['red', 'blue']) for (const n in (o.units[sd] || {})) { const u0 = o.units[sd][n]; if (!u0 || u0.inf + u0.cav <= 0) continue; const m = out[sd][n] || { inf: 0, cav: 0 }, u = { ...u0, inf: Math.max(0, u0.inf - m.inf), cav: Math.max(0, u0.cav - m.cav) }; if (u.inf + u.cav <= 0) continue; occ[n] = 1; const [x, y] = P(n); s += chip(x, y, sd, u.inf, u.cav, u.dug && NODES[n].kind !== 'camp'); const [tx, ty] = TAGPOS(n), k = NODES[n].kind;
     if (u.iso) s += pill(x + tx, y + ty, '被隔開', '#52606d', 'lab bldtag'); else if (!u.dug && k !== 'camp' && k !== 'ford' && o.tags !== false) s += pill(x + tx, y + ty, '築壘中', '#8a6a3a', 'lab bldtag'); }
   // 命令箭頭
   for (const od of o.orders || []) { let a = od.from; for (const b of od.path) { const [x1, y1] = P(a), [x2, y2] = P(b), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d, off = od.side === 'red' ? 5 : -5;
       s += `<line x1="${(x1 + ux * 22 - uy * off).toFixed(1)}" y1="${(y1 + uy * 22 + ux * off).toFixed(1)}" x2="${(x2 - ux * 27 - uy * off).toFixed(1)}" y2="${(y2 - uy * 27 + ux * off).toFixed(1)}" stroke="${C[od.side]}" stroke-width="4.5" stroke-linecap="round" marker-end="url(#ah-${od.side})" opacity=".95"/>`; a = b; }
-    const [x1, y1] = P(od.from), [x2, y2] = P(od.path[0]); s += pill((x1 + x2) / 2, (y1 + y2) / 2 + 4, [od.inf ? `步${od.inf}` : '', od.cav ? `騎${od.cav}` : ''].filter(Boolean).join(' '), C[od.side], 'olab'); }
+    const dst = od.path[od.path.length - 1], [gx, gy] = P(dst), k = occ[dst] || 0; occ[dst] = k + 1;   // 目的地已經有棋子就往上（靠上緣的點位往下）錯開
+    s += `<g class="tok olab" opacity=".66">${chip(gx, gy + (gy < 80 ? 30 : -30) * k, od.side, od.inf, od.cav, false)}</g>`; }
   if (o.hot) for (const n in NODES) { const [x, y] = P(n); s += `<circle class="hot" data-node="${n}" cx="${x}" cy="${y}" r="${NODES[n].kind === 'camp' ? 40 : 31}"/>`; }
   return s + '<g id="fx"></g></svg>';
 }
