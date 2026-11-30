@@ -271,7 +271,7 @@ let drag = null, pinch = 0; const pts = new Map();
 canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) cam.dist = Math.max(26, Math.min(135, cam.dist * pinch / d)); pinch = d; }
-  else if (drag) { cam.az -= (e.clientX - drag[0]) * 0.006; cam.pol = Math.max(0.2, Math.min(0.96, cam.pol - (e.clientY - drag[1]) * 0.005)); drag = [e.clientX, e.clientY]; } frame(); });
+  else if (drag) { cam.az -= (e.clientX - drag[0]) * 0.006; cam.pol = Math.max(0.2, Math.min(1.35, cam.pol - (e.clientY - drag[1]) * 0.005)); drag = [e.clientX, e.clientY]; } frame(); });
 const up = e => { pts.delete(e.pointerId); pinch = 0; drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(26, Math.min(135, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); frame(); }, { passive: false });
 addEventListener('resize', () => { drawOverlay(); frame(); });
