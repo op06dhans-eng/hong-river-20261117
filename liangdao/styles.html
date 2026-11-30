@@ -61,19 +61,24 @@ const STYLES = [
     px: (h, x, z, edge, river, lv) => { let c = h < 0.75 ? [217, 199, 163] : h < 2.05 ? [201, 160, 92] : h < 3.35 ? [164, 74, 46] : h < 4.65 ? [98, 140, 118] : [226, 216, 196]; if (river) c = Math.sin((z - riverZ(x)) * 9 + Math.sin(x * 1.5) * 1.2) > 0.6 ? [60, 70, 80] : [232, 228, 214]; const n = hash(Math.floor(x * 16), Math.floor(z * 16)); c = [c[0] - n * 14, c[1] - n * 14, c[2] - n * 12]; if (edge) c = [38, 30, 26]; return c; },
     road: ['#f1e6c8', 5, '#2a211c'], trail: ['#2a211c', 1.8, [6, 5]], ring: '#2a211c', terrain: { type: 'lambert' }, edgeW: 2,
     unit: side => ({ type: 'toon', color: side === 'red' ? 0xa63a26 : 0x2f5d8c }), trim: 0x221c18, wood: { type: 'toon', color: 0x6b4a2a }, tree: [0x5a8c74, 0x3f6f5c], amb: [0xffffff, 0.86], sun: [0xfff2dc, 0.42, [10, 30, 20]], shadows: false, grain: 0.12, vignette: 0.35, cracks: true },
-  { key: 'topo', name: '戊・等高線兵要圖', note: '像軍用地形圖立起來：分層設色、等高線、方格座標，河是藍、路是紅線；部隊頭上有紅藍的兵種符號牌。最像在看地圖做判斷。', bg: 0xf6f2e8, fog: [0xf6f2e8, 80, 160], step: 0.5, quant: 0,
-    px: (h, x, z, edge, river, lv) => { const T = [[214, 229, 190], [228, 232, 196], [238, 226, 186], [232, 208, 164], [218, 184, 140], [200, 160, 120], [226, 214, 200], [244, 240, 234]]; const t = Math.max(0, Math.min(6.999, h * 1.15)); let c = mix(T[Math.floor(t)], T[Math.floor(t) + 1], t % 1); if (river) c = [150, 196, 226]; if (edge) c = river ? [60, 120, 170] : (lv % 5 === 0 ? [140, 92, 50] : [176, 132, 92]); const g = Math.abs(x / 5 - Math.round(x / 5)) < 0.016 || Math.abs(z / 5 - Math.round(z / 5)) < 0.016; if (g && !edge) c = mix(c, [70, 110, 160], 0.45); return c; },
-    road: ['#d23a2e', 3.4, '#ffffff'], trail: ['#3a3a3a', 1.6, [8, 5]], ring: '#3a3a3a', terrain: { type: 'lambert' },
-    unit: side => ({ type: 'lambert', color: side === 'red' ? 0xd23a2e : 0x2460b8 }), trim: 0x2b2b2b, wood: { type: 'lambert', color: 0x8a6a46 }, tree: [0x7fae6e, 0x6a9a5c], amb: [0xffffff, 0.8], sun: [0xffffff, 0.5, [-14, 30, 16]], shadows: true, grain: 0.03, vignette: 0.1, symbols: true },
+  { key: 'milday', name: '戊一・軍用地形圖（日間）', note: '像現代軍用地形圖鋪在立體地形上：暈渲（山的明暗）、等高線、方格座標與編號、紅色補給線；部隊頭上是制式兵種符號牌（步兵打叉、騎兵一斜線、旁邊是兵力），地面畫著進攻箭頭與目標圈。', bg: 0x4f5648, fog: [0x4f5648, 90, 190], step: 0.5, quant: 0, mil: true,
+    px: (h, x, z, edge, river, lv, slope, shade) => { const T = [[214, 220, 184], [222, 218, 176], [216, 204, 160], [204, 186, 142], [190, 168, 126], [178, 156, 120], [196, 186, 168], [226, 222, 212]]; const t = Math.max(0, Math.min(6.999, h * 1.15)); let c = mix(T[Math.floor(t)], T[Math.floor(t) + 1], t % 1); if (h > 0.9 && h < 4.6 && hash(Math.floor(x * 0.9), Math.floor(z * 0.9)) > 0.45) c = mix(c, [150, 182, 128], 0.42); c = [c[0] * shade, c[1] * shade, c[2] * shade]; if (river) c = [150, 196, 226]; if (edge) c = river ? [40, 100, 160] : (lv % 5 === 0 ? [122, 78, 40] : mix(c, [140, 96, 56], 0.75)); const g = Math.abs(x / 5 - Math.round(x / 5)) < 0.012 || Math.abs(z / 5 - Math.round(z / 5)) < 0.012; if (g && !edge) c = mix(c, [20, 20, 20], 0.6); return c; },
+    road: ['#cf2f27', 3.2, '#1a1a1a'], trail: ['#1a1a1a', 1.5, [9, 5]], ring: '#1a1a1a', terrain: { type: 'basic' }, gridInk: '#111', labelBg: '#ffffffee', labelInk: '#111',
+    unit: side => ({ type: 'lambert', color: side === 'red' ? 0xc8322b : 0x1f5fb4 }), trim: 0x2b2b2b, wood: { type: 'lambert', color: 0x6f5a3c }, tree: [0x5f8f52, 0x4f7d48], amb: [0xffffff, 0.9], sun: [0xffffff, 0.45, [-14, 30, 16]], shadows: true, grain: 0.03, vignette: 0.45, symbols: true },
+  { key: 'milnight', name: '戊二・數位戰術圖台（深色）', note: '像現代指揮所的數位圖台：深色暈渲地形、綠色等高線、青色方格座標、發亮的補給線；制式兵種符號牌與作戰箭頭最醒目。投影幕上對比最強。', bg: 0x070a09, fog: [0x070a09, 90, 190], step: 0.5, quant: 0, mil: true,
+    px: (h, x, z, edge, river, lv, slope, shade) => { const t = Math.max(0, Math.min(1, h / 6)); let c = mix([34, 46, 40], [104, 112, 88], t); const sh = 0.45 + (shade - 0.55) * 1.6; c = [c[0] * sh, c[1] * sh, c[2] * sh]; if (river) c = [18, 52, 78]; if (edge) c = river ? [70, 170, 230] : (lv % 5 === 0 ? [150, 230, 150] : mix(c, [96, 170, 104], 0.6)); const g = Math.abs(x / 5 - Math.round(x / 5)) < 0.012 || Math.abs(z / 5 - Math.round(z / 5)) < 0.012; if (g && !edge) c = mix(c, [90, 220, 220], 0.5); return c; },
+    road: ['#ffb347', 3.2, '#3a2500'], trail: ['#e8e8e8', 1.4, [9, 5]], ring: '#e8e8e8', terrain: { type: 'basic' }, gridInk: '#7fe6e6', labelBg: '#0c1513ee', labelInk: '#e8fff4',
+    unit: side => ({ type: 'lambert', color: side === 'red' ? 0xff4a3d : 0x3d8bff }), trim: 0xd8dde0, wood: { type: 'lambert', color: 0x8a7a5a }, tree: [0x24382c, 0x1d2f25], amb: [0xffffff, 0.95], sun: [0xffffff, 0.35, [-14, 30, 16]], shadows: false, grain: 0.05, vignette: 0.5, symbols: true },
 ];
 
+const q = new URLSearchParams(location.search);
 // ====================== 建場景 ======================
 const canvas = document.getElementById('c'), ov = document.getElementById('ov');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
 let scene, S, cam = { az: 0.52, pol: 0.86, dist: 62, tx: 1, tz: 4 };
-const mat = d => { const o = { color: d.color, flatShading: !!d.flat }; if (d.type === 'phong') return new THREE.MeshPhongMaterial({ ...o, shininess: d.shininess, specular: d.specular }); if (d.type === 'toon') return new THREE.MeshToonMaterial({ color: d.color }); return new THREE.MeshLambertMaterial(o); };
+const mat = d => { const o = { color: d.color, flatShading: !!d.flat }; if (d.type === 'basic') return new THREE.MeshBasicMaterial({ color: d.color }); if (d.type === 'phong') return new THREE.MeshPhongMaterial({ ...o, shininess: d.shininess, specular: d.specular }); if (d.type === 'toon') return new THREE.MeshToonMaterial({ color: d.color }); return new THREE.MeshLambertMaterial(o); };
 function terrainTexture(S) {
   const W = 880, Ht = 1240, cv = document.createElement('canvas'); cv.width = W; cv.height = Ht; const ctx = cv.getContext('2d'), img = ctx.createImageData(W, Ht), hh = new Float32Array(W * Ht);
   const wx = i => (i / W - 0.5) * 44, wz = j => (j / Ht - 0.5) * 62;
@@ -83,7 +88,8 @@ function terrainTexture(S) {
     const k = j * W + i, h = hh[k], x = wx(i), z = wz(j), river = h < -0.12, hr = hh[j * W + Math.min(W - 1, i + ew)], hd = hh[Math.min(Ht - 1, j + ew) * W + i];
     const l = lvl(h), edge = S.step ? (river !== (hr < -0.12) || river !== (hd < -0.12) || (!river && (l !== lvl(hr) || l !== lvl(hd)))) : false;
     const slope = Math.hypot(hr - h, hd - h) / (44 / W * ew);
-    const c = S.px(h, x, z, edge, river, l, slope); img.data[k * 4] = c[0]; img.data[k * 4 + 1] = c[1]; img.data[k * 4 + 2] = c[2]; img.data[k * 4 + 3] = 255;
+    const shade = Math.max(0.55, Math.min(1.25, 0.95 + ((hr - h) * 0.75 + (hd - h) * 0.55) / (44 / W * ew) * 0.42));
+    const c = S.px(h, x, z, edge, river, l, slope, shade); img.data[k * 4] = c[0]; img.data[k * 4 + 1] = c[1]; img.data[k * 4 + 2] = c[2]; img.data[k * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
   const P = n => [(ND[n][0] / 44 + 0.5) * W, (ND[n][1] / 62 + 0.5) * Ht], u = W / 44;
@@ -93,6 +99,20 @@ function terrainTexture(S) {
   if (S.ring) for (const n in ND) { if (n.endsWith('D') || n.endsWith('C')) continue; ctx.beginPath(); ctx.arc(...P(n), 1.5 * u, 0, 7); ctx.strokeStyle = S.ring; ctx.lineWidth = 0.14 * u; ctx.setLineDash([]); ctx.stroke(); }
   if (S.cracks) { ctx.setLineDash([]); for (let k = 0; k < 46; k++) { let x = rnd() * W, y = rnd() * Ht, a = rnd() * 6.28; ctx.beginPath(); ctx.moveTo(x, y); for (let s = 0; s < 14; s++) { a += (rnd() - 0.5) * 1.1; x += Math.cos(a) * 18; y += Math.sin(a) * 18; ctx.lineTo(x, y); } ctx.strokeStyle = 'rgba(60,44,32,.35)'; ctx.lineWidth = 1 + rnd(); ctx.stroke(); }
     for (let k = 0; k < 60; k++) { ctx.fillStyle = `rgba(232,220,196,${0.25 + rnd() * 0.3})`; ctx.beginPath(); ctx.ellipse(rnd() * W, rnd() * Ht, 6 + rnd() * 26, 4 + rnd() * 14, rnd() * 3, 0, 7); ctx.fill(); } }
+  if (S.mil) {
+    ctx.setLineDash([]); ctx.font = `700 ${1.05 * u}px monospace`; ctx.fillStyle = S.gridInk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let gx = -20; gx <= 20; gx += 5) for (const zz of [-29.6, 29.6]) ctx.fillText(String(50 + gx / 5).padStart(2, '0'), (gx / 44 + 0.5) * W, (zz / 62 + 0.5) * Ht);
+    for (let gz = -30; gz <= 30; gz += 5) for (const xx of [-21, 21]) ctx.fillText(String(30 - gz / 5).padStart(2, '0'), (xx / 44 + 0.5) * W, (gz / 62 + 0.5) * Ht);
+    // 作戰圖形：紅軍奇兵繞東路的進攻軸線與目標圈、藍軍往西山口的機動
+    const arrow = (pts, col, wd) => { const q = pts.map(n => (typeof n === 'string' ? P(n) : [(n[0] / 44 + 0.5) * W, (n[1] / 62 + 0.5) * Ht])); ctx.beginPath(); ctx.moveTo(...q[0]); for (const p of q.slice(1, -1)) ctx.lineTo(...p); const a = q.at(-2), b = q.at(-1), d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, e = [b[0] - ux * wd * 2.4, b[1] - uy * wd * 2.4]; ctx.lineTo(...e); ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.lineJoin = 'round'; ctx.lineCap = 'butt'; ctx.globalAlpha = 0.55; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(...b); ctx.lineTo(e[0] - uy * wd * 1.3, e[1] + ux * wd * 1.3); ctx.lineTo(e[0] + uy * wd * 1.3, e[1] - ux * wd * 1.3); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; };
+    const R = S.key === 'milnight' ? '#ff5a4a' : '#c8322b', B = S.key === 'milnight' ? '#4d9bff' : '#1f5fb4';
+    arrow([[1.6, 9.4], [10.6, 12.6], [13.8, 6], [13.8, -6], [10.4, -12.4], [2.6, -17.6]], R, 0.75 * u);
+    arrow([[-2.2, -8.6], [-9.6, -12.6]], B, 0.6 * u);
+    const o = P('bR1'); ctx.beginPath(); ctx.ellipse(o[0], o[1], 3.3 * u, 2.3 * u, 0, 0, 7); ctx.strokeStyle = R; ctx.lineWidth = 0.2 * u; ctx.setLineDash([0.7 * u, 0.45 * u]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = `800 ${1.0 * u}px sans-serif`; ctx.fillStyle = R; ctx.fillText('目標', o[0] + 4.4 * u, o[1] + 2.1 * u);
+    ctx.save(); ctx.translate(...P('rR1')); ctx.rotate(-Math.PI / 2); ctx.fillStyle = S.key === 'milnight' ? '#ffb347' : '#a0201a'; ctx.font = `800 ${0.82 * u}px sans-serif`; ctx.fillText('主要補給線', 2.9 * u, -1.25 * u); ctx.restore();
+  }
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
 }
 function standeeTex(kind, col) {
@@ -115,7 +135,7 @@ function build(idx) {
   for (let i = 0; i < p.count; i++) { let h = H(p.getX(i), p.getZ(i)); if (S.quant) h = h < -0.12 ? -S.quant : Math.round(h / S.quant) * S.quant; p.setY(i, h); }
   g.computeVertexNormals();
   const tm = mat({ ...S.terrain, color: 0xffffff, flat: S.flat }); tm.map = terrainTexture(S); const ter = new THREE.Mesh(g, tm); ter.receiveShadow = true; scene.add(ter);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(44, 3, 62), mat({ ...S.wood, color: S.key === 'paper' ? 0xe6dcc8 : S.key === 'topo' ? 0xd8cfbc : S.key === 'bronze' ? 0x1c2a25 : S.key === 'mural' ? 0xb39a72 : 0x9c8256 })); base.position.y = -2.0; scene.add(base);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(44, 3, 62), mat({ ...S.wood, color: S.key === 'paper' ? 0xe6dcc8 : S.key === 'milday' ? 0x4b5a3a : S.key === 'milnight' ? 0x121a17 : S.key === 'bronze' ? 0x1c2a25 : S.key === 'mural' ? 0xb39a72 : 0x9c8256 })); base.position.y = -2.0; scene.add(base);
   const Y = (x, z) => { let h = H(x, z); if (S.quant) h = Math.round(h / S.quant) * S.quant; return Math.max(h, 0); };
   const M = { red: mat(S.unit('red')), blue: mat(S.unit('blue')), trim: mat({ ...S.unit('red'), color: S.trim }), wood: mat(S.wood), sack: mat({ ...S.wood, color: S.key === 'bronze' ? 0xe9c75a : 0xe6cf8f }) };
   const put = (m, x, y, z, par) => { m.position.set(x, y, z); m.castShadow = S.shadows; (par || scene).add(m); return m; };
@@ -132,7 +152,7 @@ function build(idx) {
   function rider(side, x, z, rot) {
     const G = new THREE.Group();
     if (S.standee) { const t = tex.cav[side] ||= standeeTex('cav', S.unit(side).color); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); m.position.y = 0.72; m.castShadow = true; G.add(m); put(cyl(0.5, 0.5, 0.05, M.trim, 16), 0, 0.03, 0, G); }
-    else { const m = M[side], hm = S.key === 'loess' ? mat({ type: 'lambert', color: 0x5a4030 }) : S.key === 'topo' || S.key === 'mural' ? mat({ ...S.unit(side), color: 0x4a3a30 }) : M.trim;
+    else { const m = M[side], hm = S.key === 'loess' ? mat({ type: 'lambert', color: 0x5a4030 }) : S.mil || S.key === 'mural' ? mat({ ...S.unit(side), color: 0x4a3a30 }) : M.trim;
       const b = put(cyl(0.26, 0.28, 1.0, hm, 10), 0, 0.82, 0, G); b.rotation.z = Math.PI / 2; for (const [dx, dz] of [[-0.38, -0.14], [-0.38, 0.14], [0.38, -0.14], [0.38, 0.14]]) put(cyl(0.06, 0.05, 0.6, hm, 6), dx, 0.3, dz, G);
       const nk = put(cyl(0.13, 0.18, 0.55, hm, 8), 0.56, 1.14, 0, G); nk.rotation.z = -0.7; const hd = put(cyl(0.09, 0.13, 0.38, hm, 8), 0.82, 1.3, 0, G); hd.rotation.z = -1.9; const tl = put(cyl(0.03, 0.06, 0.45, hm, 6), -0.6, 0.78, 0, G); tl.rotation.z = 0.6;
       put(cyl(0.17, 0.2, 0.45, m), 0, 1.3, 0, G); put(new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), M.sack), 0, 1.64, 0, G); put(new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8, 0, 6.3, 0, 1.6), M.trim), 0, 1.68, 0, G); put(cyl(0.016, 0.016, 2.0, M.wood, 6), 0.1, 1.5, 0.24, G).rotation.z = -0.5; }
@@ -144,9 +164,15 @@ function build(idx) {
     for (let i = 0; i < nc * per; i++) rider(side, cx + (o.dx || 0) + (i - (nc * per - 1) / 2) * 1.15, cz + (o.dz || 0) + (o.cz != null ? o.cz : (ni ? 1.5 : 0)) * (side === 'red' ? -1 : 1), side === 'red' ? Math.PI / 2 : -Math.PI / 2);
     if (o.dug) for (let a = 0; a < 20; a++) { const an = a / 20 * 6.283, r = 1.75; if (Math.abs(Math.sin(an)) < 0.2 && Math.cos(an) * (side === 'red' ? -1 : 1) > 0) continue; put(cyl(0.07, 0.09, 0.8, M.wood, 6), cx + Math.sin(an) * r, Y(cx, cz) + 0.4, cz + Math.cos(an) * r); }
     if (S.symbols || o.flag !== false) { const fx = cx + (o.dx || 0) + 1.2, fz = cz + (o.dz || 0), y = Y(fx, fz); put(cyl(0.035, 0.035, 2.6, M.wood, 6), fx, y + 1.3, fz);
-      const f = put(new THREE.Mesh(new THREE.PlaneGeometry(S.symbols ? 1.3 : 1.0, S.symbols ? 0.85 : 0.6), new THREE.MeshLambertMaterial({ color: S.unit(side).color, side: THREE.DoubleSide, map: S.symbols ? symTex(ni ? 'inf' : 'cav') : null })), fx + (S.symbols ? 0 : 0.5), y + (S.symbols ? 3.0 : 2.3), fz); f.userData.bill = !!S.symbols; }
+      const f = put(new THREE.Mesh(new THREE.PlaneGeometry(S.symbols ? 2.5 : 1.0, S.symbols ? 1.41 : 0.6), S.symbols ? new THREE.MeshBasicMaterial({ map: symTex(ni ? 'inf' : 'cav', side, ni + nc), transparent: true, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ color: S.unit(side).color, side: THREE.DoubleSide })), fx + (S.symbols ? 0.3 : 0.5), y + (S.symbols ? 3.1 : 2.3), fz); f.userData.bill = !!S.symbols; }
   }
-  function symTex(k) { const cv = document.createElement('canvas'); cv.width = 130; cv.height = 85; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 130, 85); c.strokeStyle = '#000'; c.lineWidth = 7; c.strokeRect(4, 4, 122, 77); c.lineWidth = 5; c.beginPath(); c.moveTo(4, 81); c.lineTo(126, 4); if (k === 'inf') { c.moveTo(4, 4); c.lineTo(126, 81); } c.stroke(); return new THREE.CanvasTexture(cv); }
+  function symTex(k, side, n) { const cv = document.createElement('canvas'); cv.width = 230; cv.height = 130; const c = cv.getContext('2d'), night = S.key === 'milnight';
+    c.fillStyle = side === 'red' ? (night ? '#ff8a80' : '#ff9d94') : (night ? '#8fd0ff' : '#9fd6ff'); c.fillRect(8, 34, 132, 88); c.strokeStyle = night ? '#fff' : '#000'; c.lineWidth = 7; c.strokeRect(8, 34, 132, 88);
+    c.strokeStyle = '#000'; c.lineWidth = 6; c.beginPath(); c.moveTo(8, 122); c.lineTo(140, 34); if (k === 'inf') { c.moveTo(8, 34); c.lineTo(140, 122); } c.stroke();
+    c.fillStyle = night ? '#fff' : '#000'; for (let d = 0; d < (n >= 4 ? 3 : n >= 2 ? 2 : 1); d++) c.fillRect(58 + d * 14 - (n >= 4 ? 8 : n >= 2 ? 1 : -6), 6, 7, 22);
+    c.font = '800 70px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = night ? '#000' : '#fff'; c.strokeText(String(n), 152, 80); c.fillText(String(n), 152, 80); return new THREE.CanvasTexture(cv); }
+  function label(node, text, dx = 2.6, dz = -1.5) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = S.labelBg; c.strokeStyle = S.labelInk; c.lineWidth = 3; c.fillRect(2, 8, 252, 48); c.strokeRect(2, 8, 252, 48); c.fillStyle = S.labelInk; c.font = '700 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 128, 33);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false })); sp.scale.set(3.4, 0.85, 1); const [x, z] = ND[node]; sp.position.set(x + dx, Y(x + dx, z + dz) + 1.0, z + dz); scene.add(sp); }
   function camp(side) {
     const [cx, cz] = ND[side === 'red' ? 'rC' : 'bC'], w = 3.3, d = 2.3, y = Y(cx, cz), pm = S.key === 'paper' ? mat({ type: 'lambert', color: 0xfaf4e6 }) : M.wood;
     for (let i = 0; i <= 26; i++) for (const s of [-1, 1]) { const x = cx - w + i * (2 * w / 26); if (!(Math.abs(x - cx) < 0.5 && s === (side === 'red' ? -1 : 1))) put(cyl(0.08, 0.1, 1.15, pm, 6), x, y + 0.55, cz + s * d); }
@@ -163,17 +189,18 @@ function build(idx) {
       put(new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 1.25 * s, S.flat ? 5 : 8), tm[n % tm.length]), x, y + 0.75 * s, z); n++; } }
   camp('red'); camp('blue'); depot('rD'); depot('bD'); trees();
   // 一個對局瞬間：紅軍騎兵正在下游渡口渡河、兩個步卒守糧道近段（已築壘）；藍軍三個步卒在西山口、兩個守遠段
-  squad('red', 'rC', 5, 0, { flag: false }); squad('red', 'fE', 0, 2, { cz: 0 }); squad('red', 'rR2', 2, 0, { dug: true, dx: 1.3 }); squad('red', 'rE', 1, 0);
-  squad('blue', 'bC', 4, 1, { flag: false }); squad('blue', 'bW', 3, 0); squad('blue', 'bR1', 2, 0, { dug: true, dx: -1.3 });
+  if (S.mil) { label('rC', '紅軍營壘', 4.6, 2.4); label('bC', '藍軍營壘', -4.6, -2.4); label('rR2', '糧道近段', -3, 0.6); label('rR1', '糧道遠段', -3, 0.6); label('bR2', '糧道近段', 3, -0.6); label('bR1', '糧道遠段', 3.2, 1.4); label('rW', '西山口', 0, 2); label('rE', '東谷口', 0.6, 2.2); label('bW', '西山口', 0, -2.2); label('bE', '東谷口', 0, -2); label('fW', '上游渡口', 0, 2); label('fM', '正面渡口', 3.2, 1.6); label('fE', '下游渡口', -0.4, 2.2); }
+  squad('red', 'rC', 5, 0, { flag: S.mil }); squad('red', 'fE', 0, 2, { cz: 0 }); squad('red', 'rR2', 2, 0, { dug: true, dx: 1.3 }); squad('red', 'rE', 1, 0);
+  squad('blue', 'bC', 4, 1, { flag: S.mil }); squad('blue', 'bW', 3, 0); squad('blue', 'bR1', 2, 0, { dug: true, dx: -1.3 });
   for (const z of [22, 16.4, 10.2]) cart(-0.15, z, Math.PI / 2); for (const z of [-22, -16.4, -10.2]) cart(0.15, z, -Math.PI / 2);
   drawOverlay(); frame();
   document.getElementById('cap').innerHTML = `<b>${S.name}</b>${S.note}`;
-  [...document.querySelectorAll('#bar button')].forEach((b, i) => b.classList.toggle('on', i === idx));
+  [...document.querySelectorAll('#bar button')].forEach(b => b.classList.toggle('on', +b.dataset.i === idx));
 }
 function drawOverlay() {
   const w = ov.width = innerWidth, h = ov.height = innerHeight, c = ov.getContext('2d'); c.clearRect(0, 0, w, h);
   if (S.sky) { const g = c.createLinearGradient(0, 0, 0, h * 0.5); g.addColorStop(0, 'rgba(255,214,150,.35)'); g.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
-  const v = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(${S.key === 'paper' || S.key === 'topo' ? '120,100,70' : '0,0,0'},${S.vignette})`); c.fillStyle = v; c.fillRect(0, 0, w, h);
+  const v = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(${S.key === 'paper' ? '120,100,70' : '0,0,0'},${S.vignette})`); c.fillStyle = v; c.fillRect(0, 0, w, h);
   const n = Math.floor(w * h * S.grain / 6); for (let i = 0; i < n; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.10)'; c.fillRect(rnd() * w, rnd() * h, 1.3, 1.3); }
 }
 function frame() {
@@ -191,12 +218,12 @@ canvas.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return;
 const up = e => { pts.delete(e.pointerId); pinch = 0; drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(18, Math.min(95, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); frame(); }, { passive: false });
 addEventListener('resize', () => { drawOverlay(); frame(); });
-const q = new URLSearchParams(location.search);
-document.getElementById('bar').innerHTML = STYLES.map((s, i) => `<button data-i="${i}">${s.name}</button>`).join('');
+const SHOW = q.get('all') ? STYLES.map((_, i) => i) : [2, 4, 5];
+document.getElementById('bar').innerHTML = SHOW.map(i => `<button data-i="${i}">${STYLES[i].name}</button>`).join('');
 document.getElementById('bar').onclick = e => { const b = e.target.closest('button'); if (b) build(+b.dataset.i); };
 if (q.get('shot')) document.body.classList.add('shot');
 if (q.get('view') === 'near') cam = { az: 0.5, pol: 0.82, dist: 40, tx: 3, tz: 6.5 };
-build(Math.max(0, Math.min(4, (+q.get('s') || 1) - 1)));
+build(q.get('s') ? Math.max(0, Math.min(STYLES.length - 1, +q.get('s') - 1)) : 4);
 window.READY = true;
 </script>
 </body>
