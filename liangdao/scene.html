@@ -148,7 +148,7 @@ function build(idx) {
   const g = S.quant ? new THREE.PlaneGeometry(WX, WZ, 330, 330) : new THREE.PlaneGeometry(WX, WZ, 160, 160); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { let h = H(p.getX(i), p.getZ(i)); if (S.quant) h = h < -0.12 ? -S.quant : Math.round(h / S.quant) * S.quant; p.setY(i, h); }
   g.computeVertexNormals();
-  const tm = mat({ ...S.terrain, color: 0xffffff, flat: S.flat }); tm.map = terrainTexture(S); const ter = new THREE.Mesh(g, tm); ter.receiveShadow = true; scene.add(ter);
+  const tm = mat({ ...S.terrain, color: 0xffffff, flat: S.flat }); tm.map = terrainTexture(S); const ter = new THREE.Mesh(g, tm); ter.receiveShadow = true; ter.renderOrder = -2; scene.add(ter);
   // 戰場迷霧：一張蓋在地形上的半透明暗色圖層，LIT 裡的每個亮點 [x, z, 強度] 會在上面挖出一個亮區，可以隨時重畫
   const LIT = [], fogCv = document.createElement('canvas'); fogCv.width = fogCv.height = 384; const fogTex = new THREE.CanvasTexture(fogCv); let fogMesh = null;
   const visAt = (x, z) => { if (!FOGON) return 1; let v = 0; for (const [lx, lz, a] of LIT) v = Math.max(v, a * (1 - sm(4.4, 7.4, Math.hypot(x - lx, z - lz)))); return v; };
@@ -303,8 +303,12 @@ function build(idx) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false, opacity: alpha, transparent: true })); sp.scale.set(w / 61 * Math.min(LS, 1.35), cv.height / 61 * Math.min(LS, 1.35), 1); sp.renderOrder = 20; return sp; };
     const badge2 = (side, node, ni, nc, tag = '', alpha = 1, up = 0) => { const sp = pillSprite([ni ? '步 ' + ni : '', nc ? '騎 ' + nc : ''].filter(Boolean).join('　'), side === 'red' ? '#b3261e' : '#1f4e9c', tag, alpha), [x, z] = ND[node]; sp.position.set(x, Y(x, z) + (node.endsWith('C') ? 5.6 : 4.1) + up, z); scene.add(sp); return sp; };
     const note = (node, text, bg, hgt = 6.4) => { const sp = pillSprite(text, bg), [x, z] = ND[node]; sp.position.set(x, Y(x, z) + hgt, z); sp.renderOrder = 30; scene.add(sp); return sp; };
-    const ring = (node, col, sc, dash) => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.strokeStyle = '#3a2a00'; c.lineWidth = 16; if (dash) c.setLineDash([16, 12]); c.beginPath(); c.arc(64, 64, 50, 0, 7); c.stroke(); c.strokeStyle = col; c.lineWidth = 10; c.beginPath(); c.arc(64, 64, 50, 0, 7); c.stroke();
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(sc, sc, 1); sp.renderOrder = 12; const [x, z] = ND[node]; sp.position.set(x, Y(x, z) + 1.4, z); scene.add(sp); };
+    const ring = (node, col, wid, dash) => { const [x, z] = ND[node], r = node.endsWith('C') ? 4.1 : S.key === 'loess' ? 1.7 : 1.5, N = 72;
+      const band = (w, color, order) => { const pos = [], idx = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); for (const rr of [r - w / 2, r + w / 2]) { const px = x + c * rr, pz = z + sn * rr; pos.push(c * rr, Y(px, pz) + 0.12, sn * rr); } }
+        for (let i = 0; i < N; i++) { if (dash && i % 6 >= 4) continue; const p = 2 * i; idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
+        const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setIndex(idx);
+        const m = new THREE.Mesh(ge, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false, depthTest: false, depthWrite: false })); m.position.set(x, 0, z); m.renderOrder = order; scene.add(m); };
+      band(wid + 0.34, 0x3a2a00, -1.5); band(wid, col, -1); };
     const isRoad = n => /R[12]$/.test(n), place = (objs, x, z) => { for (const ob of objs) { const px = x + ob.userData.off[0], pz = z + ob.userData.off[1]; ob.position.set(px, Y(px, pz) + ob.userData.hgt, pz); } };
     const scrap = o => { scene.remove(o); o.traverse(c => { if (c.geometry) c.geometry.dispose(); const m = c.material; if (m && m.map && (c.isSprite || m.isMeshBasicMaterial)) m.map.dispose(); if (m && c.isSprite) m.dispose(); }); };
     const apply = st => { LAST = st; for (const o of dyn) scrap(o); const n0 = scene.children.length;
@@ -316,7 +320,7 @@ function build(idx) {
       for (const side of ['red', 'blue']) for (const node in (st.units[side] || {})) { const u = st.units[side][node], m = out[side][node] || { inf: 0, cav: 0 }, ni = Math.max(0, u.inf - m.inf), nc = Math.max(0, u.cav - m.cav); if (ni + nc <= 0 || !ND[node]) continue;
         squad(side, node, ni, nc, { dug: !!u.dug && isRoad(node), flag: node.endsWith('C') }); badge2(side, node, ni, nc, u.iso ? '被孤立' : isRoad(node) ? (u.dug ? '有壘' : '築壘中') : ''); }
       for (const side of ['red', 'blue']) { const at = st.cut && st.cut[side]; if (at && !st.quiet && (!RK || RK.has(at))) note(at, '糧道被截', '#a01414', 7.4); }
-      if (st.sel) ring(st.sel, '#ffd54a', 7.2); for (const n of st.targets || []) ring(n, '#ffe98a', 5.2, true);
+      if (st.sel) ring(st.sel, 0xffd21f, 0.62); for (const n of st.targets || []) ring(n, 0xfff06a, 0.5, true);
       for (const od of st.orders || []) { orderArrow(od.side, [od.from, ...od.path], [od.inf ? '步卒 ' + od.inf : '', od.cav ? '騎兵 ' + od.cav : ''].filter(Boolean).join('　')); badge2(od.side, od.path[od.path.length - 1], od.inf, od.cav, '', 0.6, 1.7); }
       dyn = scene.children.slice(n0);
       LIT.length = 0; if (st.see) { for (const n of st.see) if (ND[n]) LIT.push([ND[n][0], ND[n][1], 1]); if (st.pov) { const d = ND[st.pov === 'red' ? 'rD' : 'bD']; LIT.push([d[0], d[1], 1]); } }
