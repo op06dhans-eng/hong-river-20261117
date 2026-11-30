@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
 // 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→營壘」這條糧道運上來。
 // 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
-export const VERSION = 7;
+export const VERSION = 8;
 export const DEFAULTS = {
   inf: 8, cav: 2,      // 步卒、騎兵（單位數）
   turns: 10,           // 回合上限
@@ -11,6 +11,7 @@ export const DEFAULTS = {
   ford: 0.5,           // 人在河谷裡（低處）的戰力
   hungry: 0.5,         // 斷糧時的戰力
   sightInf: 1, sightCav: 2,
+  scout: 3,            // 第幾回合結束時，還沒找到敵方糧道的一方會收到斥候回報
   iso: 3,              // 被敵軍隔開（回不了營壘）幾回合就潰散
 };
 const N = (own, kind, x, y, name, lab) => ({ own, kind, x, y, name, lab });
@@ -19,8 +20,8 @@ const N = (own, kind, x, y, name, lab) => ({ own, kind, x, y, name, lab });
 // 紅軍的糧從南邊來，藍軍的糧從東北來。座標：左西右東、上北下南（畫布 460×440）。lab＝地名標籤相對位置。
 export const BOARD = { w: 460, h: 440, depot: { red: [118, 424], blue: [424, 14] } };
 export const NODES = {
-  rC: N('red', 'camp', 66, 250, '紅軍營壘', [10, 44, 'end']), rR2: N('red', 'road2', 88, 322, '紅軍糧道近段', [-25, 4, 'end']), rR1: N('red', 'road1', 102, 384, '紅軍糧道遠段', [26, 4, 'start']),
-  bC: N('blue', 'camp', 360, 166, '藍軍營壘', [0, 42, 'middle']), bR2: N('blue', 'road2', 360, 98, '藍軍糧道近段', [-20, 22, 'end']), bR1: N('blue', 'road1', 380, 38, '藍軍糧道遠段', [-26, 4, 'end']),
+  rC: N('red', 'camp', 66, 250, '紅軍營壘', [10, 44, 'end']), rR2: N('red', 'road2', 88, 322, '南谷口', [-25, 4, 'end']), rR1: N('red', 'road1', 102, 384, '南山道', [26, 4, 'start']),
+  bC: N('blue', 'camp', 360, 166, '藍軍營壘', [0, 42, 'middle']), bR2: N('blue', 'road2', 360, 98, '東北谷口', [-20, 22, 'end']), bR1: N('blue', 'road1', 380, 38, '東北山道', [-26, 4, 'end']),
   gp: N(null, 'hill', 150, 214, '前哨高地', [0, 34, 'middle']), dv: N(null, 'ford', 226, 206, '河谷', [0, -22, 'middle']), bq: N(null, 'hill', 296, 190, '藍營前緣', [0, 34, 'middle']),
   lw: N(null, 'hill', 58, 128, '西北坡', [0, -26, 'middle']), nw: N(null, 'hill', 150, 64, '北嶺西段', [0, -26, 'middle']), ne: N(null, 'hill', 258, 56, '北嶺東段', [0, -26, 'middle']),
   rw: N(null, 'hill', 190, 334, '南坡', [0, 34, 'middle']), ds: N(null, 'hill', 274, 292, '河谷南岸', [0, 34, 'middle']), em: N(null, 'hill', 350, 322, '東山道', [0, 34, 'middle']), er: N(null, 'hill', 418, 214, '東嶺', [0, 34, 'middle']),
@@ -47,7 +48,7 @@ export function newGame(opts = {}) {
   const cfg = { ...DEFAULTS, ...opts };
   return { v: VERSION, gid: Math.random().toString(36).slice(2, 8), cfg, turn: 1, status: 'playing', result: '', how: '',
     u: { red: { rC: { inf: cfg.inf, cav: cfg.cav } }, blue: { bC: { inf: cfg.inf, cav: cfg.cav } } }, dug: { red: {}, blue: {} },
-    stock: { red: cfg.stock, blue: cfg.stock }, starve: { red: 0, blue: 0 }, cut: { red: null, blue: null }, cutTurns: { red: 0, blue: 0 }, iso: { red: {}, blue: {} }, lost: { red: 0, blue: 0 }, firstCut: null, log: [], hist: [], revealed: false };
+    stock: { red: cfg.stock, blue: cfg.stock }, starve: { red: 0, blue: 0 }, cut: { red: null, blue: null }, cutTurns: { red: 0, blue: 0 }, known: { red: [], blue: [] }, pub: { red: false, blue: false }, iso: { red: {}, blue: {} }, lost: { red: 0, blue: 0 }, firstCut: null, log: [], hist: [], revealed: false };
 }
 export const hasDug = (g, s, n) => !isFord(n) && (n === CAMP[s] || !!g.dug[s][n]);
 // 某一方在點位 n 的部隊，能不能不經過敵軍走回自己的營壘（或走到緊鄰糧倉的糧道遠段）；不能就是「被隔開」
@@ -207,6 +208,12 @@ export function resolveTurn(prev, ordersIn, lean = false) {
       say(was <= 0 ? `${sideName(s)}糧道打通了，糧車進營，不再挨餓。` : `${sideName(s)}糧車平安進營。`, was <= 0 ? 'all' : s, { k: 'supply', side: s, open: true });
     }
   }
+  // 敵方的糧道一開始不標示：部隊看得到那個點（看到糧車經過）、或截到了，才算發現；第 cfg.scout 回合結束還沒找齊，斥候回報
+  for (const s of S) { const e = other(s), K = new Set(g.known[s]), see = sightOf(g, s);
+    for (const n of ROAD[e]) if (see.has(n)) K.add(n);
+    if (g.cut[e]) { ROAD[e].forEach(n => K.add(n)); g.pub[e] = true; }
+    if (g.turn >= cfg.scout && K.size < 2) { ROAD[e].forEach(n => K.add(n)); say(`${sideName(s)}斥候回報：${sideName(e)}的糧車經過${nodeName(ROAD[e][0])}、${nodeName(ROAD[e][1])}進營。`, s, { k: 'scout', side: s }); }
+    g.known[s] = [...K]; }
   const left = s => Object.values(g.u[s]).reduce((t, u) => t + cnt(u), 0);
   const dead = s => capt(s) || g.starve[s] >= cfg.starve || left(s) <= 0;
   const reason = s => (capt(s) ? `${sideName(s)}營壘失守` : left(s) <= 0 ? `${sideName(s)}全軍覆沒` : `${sideName(s)}斷糧 ${cfg.starve} 回合，全軍潰散`);
@@ -234,13 +241,13 @@ export function viewFor(g, s) {
   const mine = {}; for (const n in g.u[s]) mine[n] = { ...g.u[s][n], dug: hasDug(g, s, n), iso: g.iso[s][n] || 0 };
   const pick = lines => lines.filter(l => l.vis === 'all' || l.vis === s).map(l => ({ t: l.t, m: l.m }));
   return { v: VERSION, gid: g.gid, side: s, turn: g.turn, status: g.status, result: g.result, how: g.how, cfg: g.cfg, mine, enemy, see: [...see],
-    stock: g.stock[s], starve: g.starve[s], cut: g.cut[s], cutting: g.cut[e], cutTurns: { ...g.cutTurns }, lost: { ...g.lost }, lastTurn: L ? L.turn : 0, report: L ? pick(L.lines) : [], myLast: g.last ? g.last.orders[s] : [],
+    stock: g.stock[s], starve: g.starve[s], cut: g.cut[s], cutting: g.cut[e], cutTurns: { ...g.cutTurns }, known: over ? [...ROAD[e]] : [...g.known[s]], lost: { ...g.lost }, lastTurn: L ? L.turn : 0, report: L ? pick(L.lines) : [], myLast: g.last ? g.last.orders[s] : [],
     history: g.log.map(x => ({ turn: x.turn, lines: pick(x.lines).filter(l => !l.m || l.m.k !== 'move') })), revealed: !!g.revealed,
     final: over ? { stock: g.stock, starve: g.starve, hist: g.hist } : null };
 }
 export function publicView(g) {
   const L = g.log.at(-1), over = g.status !== 'playing', pub = lines => lines.filter(l => l.vis === 'all').map(l => ({ t: l.t, m: l.m }));
   const both = s => { const o = {}; if (over) for (const n in g.u[s]) o[n] = { ...g.u[s][n], dug: hasDug(g, s, n), iso: g.iso[s][n] || 0 }; return o; };
-  return { v: VERSION, gid: g.gid, turn: g.turn, status: g.status, result: g.result, how: g.how, cfg: g.cfg, red: both('red'), blue: both('blue'), lost: { ...g.lost }, cut: { ...g.cut }, cutTurns: { ...g.cutTurns },
+  return { v: VERSION, gid: g.gid, turn: g.turn, status: g.status, result: g.result, how: g.how, cfg: g.cfg, red: both('red'), blue: both('blue'), lost: { ...g.lost }, cut: { ...g.cut }, cutTurns: { ...g.cutTurns }, pub: over ? { red: true, blue: true } : { ...g.pub },
     lastTurn: L ? L.turn : 0, report: L ? pub(L.lines) : [], history: g.log.map(x => ({ turn: x.turn, lines: pub(x.lines).filter(l => !l.m || l.m.k !== 'move') })), revealed: !!g.revealed, final: over ? { stock: g.stock, starve: g.starve, hist: g.hist } : null };
 }

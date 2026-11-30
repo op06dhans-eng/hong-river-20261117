@@ -1,5 +1,5 @@
 // 棋盤地圖：左西右東、上北下南，雙方看到的方向相同。部隊是棋子，站在點位上。
-import { NODES, EDGES, ROAD, CAMP, BOARD, other } from './rules.js?v=7';
+import { NODES, EDGES, ROAD, CAMP, BOARD, other } from './rules.js?v=8';
 const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -36,27 +36,31 @@ export function boardSvg(o) {
   <g class="lab" opacity=".8"><path d="M22 20 L22 44 M22 20 L16 30 M22 20 L28 30" stroke="#3d3418" stroke-width="2" fill="none"/><text x="22" y="58" font-size="12" text-anchor="middle" fill="#3d3418" font-weight="700">北</text></g>`;
   // 路
   const line = (a, b, kind) => { const [x1, y1] = a, [x2, y2] = b; return kind === 'road' ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8a6a3a" stroke-width="12" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e7cf9a" stroke-width="8.5" stroke-linecap="round"/>` : `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#7b6a45" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>`; };
-  const isRoad = (a, b) => ['red', 'blue'].some(sd => [[ROAD[sd][0], ROAD[sd][1]], [ROAD[sd][1], CAMP[sd]]].some(([p, q]) => (p === a && q === b) || (p === b && q === a)));
+  // knownRoad：哪些糧道點位要畫成糧道（沒發現的敵方糧道，畫得和一般小路、一般點位一樣）
+  const KR = o.knownRoad || new Set([...ROAD.red, ...ROAD.blue]), kn = n => KR.has(n), eq = (a, b, p, q) => (a === p && b === q) || (a === q && b === p);
+  const isRoad = (a, b) => ['red', 'blue'].some(sd => (eq(a, b, ROAD[sd][0], ROAD[sd][1]) && kn(ROAD[sd][0]) && kn(ROAD[sd][1])) || (eq(a, b, ROAD[sd][1], CAMP[sd]) && kn(ROAD[sd][1])));
   for (const [a, b] of EDGES) if (!isRoad(a, b)) s += line(P(a), P(b), 'trail');
-  for (const sd of ['red', 'blue']) s += line(depot(sd), P(ROAD[sd][0]), 'road') + line(P(ROAD[sd][0]), P(ROAD[sd][1]), 'road') + line(P(ROAD[sd][1]), P(CAMP[sd]), 'road');
+  for (const [a, b] of EDGES) if (isRoad(a, b)) s += line(P(a), P(b), 'road');
+  for (const sd of ['red', 'blue']) if (kn(ROAD[sd][0])) s += line(depot(sd), P(ROAD[sd][0]), 'road');
   // 糧倉
-  for (const sd of ['red', 'blue']) { const [x, y] = depot(sd); s += `<g transform="translate(${x},${y})"><path d="M-15 -3 L0 -13 L15 -3 Z" fill="#8a5a1c"/><rect x="-12" y="-3" width="24" height="12" fill="#d9a441" stroke="#6b4a12" stroke-width="1"/></g>` + text(x + (sd === 'red' ? 30 : -50), y + 4, `${nm(sd)}糧倉`, { anchor: sd === 'red' ? 'start' : 'end' }); }
+  for (const sd of ['red', 'blue']) { if (!kn(ROAD[sd][0])) continue; const [x, y] = depot(sd); s += `<g transform="translate(${x},${y})"><path d="M-15 -3 L0 -13 L15 -3 Z" fill="#8a5a1c"/><rect x="-12" y="-3" width="24" height="12" fill="#d9a441" stroke="#6b4a12" stroke-width="1"/></g>` + text(x + (sd === 'red' ? 30 : -50), y + 4, `${nm(sd)}糧倉`, { anchor: sd === 'red' ? 'start' : 'end' }); }
   // 點位
   for (const n in NODES) {
     const k = NODES[n].kind, own = NODES[n].own, [x, y] = P(n), c = own ? C[own] : '#5d93b8';
     if (k === 'camp') s += `<rect x="${x - 36}" y="${y - 25}" width="72" height="50" rx="8" fill="#efe3bd" stroke="${c}" stroke-width="4.5"/><path d="M${x - 36} ${y - 25} l6 -6 l6 6 l6 -6 l6 6 l6 -6 l6 6 l6 -6 l6 6 l6 -6 l6 6 l6 -6 l6 6" fill="none" stroke="${c}" stroke-width="2"/>`;
     else if (k === 'ford') s += `<ellipse cx="${x}" cy="${y}" rx="24" ry="15" fill="#cfe3f0" stroke="#5d93b8" stroke-width="2"/><circle cx="${x - 12}" cy="${y + 3}" r="2.5" fill="#8fa3ae"/><circle cx="${x + 11}" cy="${y - 4}" r="2.5" fill="#8fa3ae"/>`;
-    else if (k === 'hill') s += `<circle cx="${x}" cy="${y}" r="19" fill="#cdd7ad" stroke="#7d9063" stroke-width="2.2"/>`;
+    else if (k === 'hill' || !kn(n)) s += `<circle cx="${x}" cy="${y}" r="19" fill="#cdd7ad" stroke="#7d9063" stroke-width="2.2"/>`;
     else s += `<circle cx="${x}" cy="${y}" r="19" fill="#ecdcae" stroke="#8a6a3a" stroke-width="2.2"/>`;
     const [lx, ly, la] = NODES[n].lab;
-    s += text(x + lx, y + ly, k === 'camp' ? nm(own) + '營壘' : own ? NODES[n].name.slice(2) : NODES[n].name, { anchor: la, bold: k === 'camp', fill: k === 'camp' ? c : undefined });
+    s += text(x + lx, y + ly, k === 'camp' ? nm(own) + '營壘' : NODES[n].name, { anchor: la, bold: k === 'camp', fill: k === 'camp' ? c : undefined });
   }
   // 看不到的地方
   if (o.see) for (const n in NODES) if (!o.see.has(n)) { const [x, y] = P(n); s += `<circle cx="${x}" cy="${y}" r="27" fill="#3b4252" opacity=".28"/><text x="${x}" y="${y + 5}" font-size="15" text-anchor="middle" fill="#fff" opacity=".85" font-weight="700">？</text>`; }
   // 糧車與截斷標記
   for (const sd of ['red', 'blue']) {
     const at = o.cut ? o.cut[sd] : null, chain = [depot(sd), P(ROAD[sd][0]), P(ROAD[sd][1]), P(CAMP[sd])], stop = at ? (at === ROAD[sd][0] ? 1 : 2) : 3;
-    if (o.carts !== false && (sd === B || o.allCarts)) for (let i = 0; i < stop && i < 3; i++) { const a = chain[i], b = chain[i + 1]; if (i + 1 === stop && at) continue; s += cartG((a[0] + b[0]) / 2 + (sd === 'red' ? 17 : -17), (a[1] + b[1]) / 2, .8); }
+    const segOK = i => (i === 0 ? kn(ROAD[sd][0]) : i === 1 ? kn(ROAD[sd][0]) && kn(ROAD[sd][1]) : kn(ROAD[sd][1]));
+    if (o.carts !== false) for (let i = 0; i < stop && i < 3; i++) { const a = chain[i], b = chain[i + 1]; if ((i + 1 === stop && at) || !segOK(i)) continue; s += cartG((a[0] + b[0]) / 2 + (sd === 'red' ? 17 : -17), (a[1] + b[1]) / 2, .8); }
     if (at && (sd === B || o.allCarts || o.showFoeCut)) { const [x, y] = P(at); const [dx, dy] = CUTPOS[at] || [0, 34]; s += pill(x + dx, y + dy, '糧道被截', '#a01414', 'lab cutpill'); }
   }
   // 選取與可去的點

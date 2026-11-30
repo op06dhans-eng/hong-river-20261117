@@ -43,6 +43,9 @@ const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
 { let g = R.newGame(); while (g.status === 'playing') g = step(g); ok(g.status === 'draw' && g.result.includes('平手') && g.result.includes('都沒有卡住'), '14 平手');
   g = R.newGame(); g = step(g, [mv('rC', 'gp', 2, 0)], [mv('bC', 'bq', 3, 0)]); g = step(g, [mv('gp', 'dv', 2, 0)]); g = step(g, [], [mv('bq', 'dv', 3, 0)]); while (g.status === 'playing') g = step(g, [], []);
   ok(g.how === 'time' && g.status === 'blue_win' && g.result.includes('改比剩下的兵力'), '14 比兵力'); }
+// 15 敵方糧道一開始不標示：騎兵看兩格，看到就算發現；截到就整條都知道；第 3 回合結束還沒找到，斥候回報
+{ let g = R.newGame(); ok(R.viewFor(g, 'red').known.length === 0 && g.known.blue.length === 0, '15 開局不知道'); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); ok(g.known.red.includes('bR1') && g.known.blue.length === 0, '15 騎兵看到遠處的糧車');
+  g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(g.known.red.length === 2 && g.pub.blue && !g.pub.red, '15 截到就知道整條'); g = step(g); ok(g.known.blue.length === 2 && g.log.at(-1).lines.some(l => l.vis === 'blue' && l.m && l.m.k === 'scout'), '15 斥候回報只給自己看'); }
 // 隨機對局
 let seed = 3; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, pick = a => a[Math.floor(rnd() * a.length)];
 const st = { red_win: 0, blue_win: 0, draw: 0, len: 0, how: {} }, NG = 20000;
@@ -58,4 +61,4 @@ for (let k = 0; k < NG; k++) {
   ok(g.result && g.how, '結局完整'); st[g.status]++; st.len += g.turn; st.how[g.how] = (st.how[g.how] || 0) + 1;
 }
 console.log(`隨機亂下 ${NG} 局：紅勝 ${(st.red_win / NG * 100).toFixed(0)}%、藍勝 ${(st.blue_win / NG * 100).toFixed(0)}%、平手 ${(st.draw / NG * 100).toFixed(0)}%，平均 ${(st.len / NG).toFixed(1)} 回合`, st.how);
-console.log(fail ? `✗ 有 ${fail} 項不通過` : '✓ 固定情境 14 組與隨機對局的檢查全部通過');
+console.log(fail ? `✗ 有 ${fail} 項不通過` : '✓ 固定情境 15 組與隨機對局的檢查全部通過');

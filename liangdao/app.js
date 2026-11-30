@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
-import * as R from './rules.js?v=7';
-import { boardSvg, playEvents } from './map.js?v=9';
-import * as B from './bots.js?v=7';
+import * as R from './rules.js?v=8';
+import { boardSvg, playEvents } from './map.js?v=10';
+import * as B from './bots.js?v=8';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -90,7 +90,7 @@ const noMoves = lines => lines.filter(l => !(l.m && l.m.k === 'move'));
 const sacks = (n, cap) => `<span class="grain">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 const ordText = o => `${R.nodeName(o.from)} → ${o.path.map(R.nodeName).join(' → ')}：${units(o.inf, o.cav)}`;
 function reviewTable(fin) {
-  const cell = (h, s) => `<td class="${s[0]}">${h.left[s]}</td><td>${h.stock[s]}</td><td>${h.cut[s] ? '被截：' + R.nodeName(h.cut[s]).slice(2) : '暢通'}</td>`;
+  const cell = (h, s) => `<td class="${s[0]}">${h.left[s]}</td><td>${h.stock[s]}</td><td>${h.cut[s] ? '被截：' + R.nodeName(h.cut[s]) : '暢通'}</td>`;
   return `<div class="scroll"><table><tr><th rowspan="2">回合</th><th colspan="3" class="tagR">紅軍</th><th colspan="3" class="tagB">藍軍</th></tr><tr><th>兵力</th><th>存糧</th><th>糧道</th><th>兵力</th><th>存糧</th><th>糧道</th></tr>
   ${fin.hist.map(h => `<tr><td>${h.turn}</td>${cell(h, 'red')}${cell(h, 'blue')}</tr>`).join('')}</table></div>`;
 }
@@ -107,8 +107,9 @@ const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元
 function rulesHtml(c) {
   return `<ul class="rep">
   <li><b>部隊</b>：雙方各有步卒 ${c.inf}、騎兵 ${c.cav}，一開始都在營壘。步卒一回合走一格；騎兵一回合可以走兩格，而且看得遠。</li>
-  <li><b>地圖</b>：左邊是西、右邊是東。紅軍營壘在西，糧從南邊運來；藍軍營壘在東，糧從東北運來。兩軍之間有三條路：正面穿過河谷、北路翻山嶺、南路沿河谷南岸（再往東還能繞到藍軍營壘背後）。</li>
-  <li><b>糧道</b>：糧車每一回合從後方糧倉出發，經過「糧道遠段→糧道近段」進營。<b>敵軍只要站在其中一個點上，糧就進不來。</b>兩個點效果一樣，差別在好不好守：<b>近段</b>緊貼營壘，守方下一回合就能反擊；<b>遠段</b>離營壘 2 格，援兵要走 2 回合才到，截糧的一方來得及築壘。</li>
+  <li><b>地圖</b>：左邊是西、右邊是東。紅軍營壘在西，藍軍營壘在東。兩軍之間有三條路：正面穿過河谷、北路翻山嶺、南路沿河谷南岸（再往東還能繞到藍軍營壘背後）。</li>
+  <li><b>糧道</b>：糧車每一回合從後方糧倉出發，經過糧道上的兩個點進營（地圖上畫成黃色大路）。<b>敵軍只要站在其中一個點上，糧就進不來。</b>兩個點效果一樣，差別在好不好守：緊貼營壘的那一格，守方下一回合就能反擊；離營壘 2 格的那一格，援兵要走 2 回合才到，截糧的一方來得及築壘。</li>
+  <li><b>找糧道</b>：自己的糧道一開始就看得到。<b>敵方的糧道沒有標示</b>，要派兵靠近、看到糧車經過才會標出來；第 ${c.scout} 回合結束還沒找到，斥候會回報。</li>
   <li><b>存糧</b>夠吃 ${c.stock} 回合。糧道被截，每回合少 1；吃完後全軍<b>挨餓，戰力減半</b>；再斷糧 ${c.starve} 回合全軍潰散。糧道打通就恢復。</li>
   <li><b>被隔開</b>：一支部隊和自己的營壘之間被敵軍擋住、沒有別的路可以回去，就拿不到糧：<b>戰力減半</b>，連續 ${c.iso} 回合沒打通就潰散（棋子上會標「被隔開」）。出擊前先看背後有沒有可能被抄。</li>
   <li><b>交戰</b>：走進有敵軍的點位就開打，比戰力（人數）。多的一方贏；輸的折損一半並敗退。贏的一方如果對手戰力達到自己的一半，也折損 1 個單位。平手時進攻方退回，雙方各折 1。</li>
@@ -195,7 +196,7 @@ if (role === 'ref') {
     const both = valid('red') && valid('blue');
     hud.innerHTML = over ? `<div class="res">${esc(g.result)}</div>` : '';
     if (!playing) draw('after');
-    const row = s => `<tr><td class="${s[0]}">${SN[s]}</td><td>${R.unitsLeft(g, s)}</td><td>${g.lost[s]}</td><td>${g.stock[s]}</td><td>${g.cut[s] ? '被截：' + R.nodeName(g.cut[s]).slice(2) : '暢通'}</td><td>${g.starve[s]}</td></tr>`;
+    const row = s => `<tr><td class="${s[0]}">${SN[s]}</td><td>${R.unitsLeft(g, s)}</td><td>${g.lost[s]}</td><td>${g.stock[s]}</td><td>${g.cut[s] ? '被截：' + R.nodeName(g.cut[s]) : '暢通'}</td><td>${g.starve[s]}</td></tr>`;
     const sub = s => (valid(s) ? `<div><b class="${s === 'red' ? 'tagR' : 'tagB'}">${SN[s]}　✓ 已下令</b><div class="sub">${R.sanitize(g, s, ord[s].o).map(o => esc(ordText(o))).join('<br>') || '全軍原地駐守'}</div></div>` : `<div><b class="${s === 'red' ? 'tagR' : 'tagB'}">${SN[s]}　還在討論…</b><div class="sub">尚未送出命令</div></div>`);
     tabsEl.innerHTML = '';
     pane.innerHTML = `
@@ -240,7 +241,7 @@ if (role === 'ref') {
 // ====================== 投影幕 ======================
 if (role === 'screen') {
   let v = null; const ord = { red: null, blue: null }; let playing = false, firstLoad = true;
-  const draw = () => { mapbox.innerHTML = boardSvg({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: { red: v.red, blue: v.blue }, see: null, cut: v.cut, allCarts: true, hot: false }); };
+  const draw = () => { mapbox.innerHTML = boardSvg({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: { red: v.red, blue: v.blue }, see: null, cut: v.cut, allCarts: true, hot: false, knownRoad: new Set(['red', 'blue'].flatMap(s => (v.pub && v.pub[s] ? R.ROAD[s] : []))) }); };
   async function playback() { if (!v || !v.lastTurn || playing) return; playing = true; setPlayed(v.gid + ':' + v.lastTurn); render(); await runPlayback(mapbox, capEl, v.report, `第 ${v.lastTurn} 回合`, draw); playing = false; render(); }
   const render = () => {
     if (!v) { hud.innerHTML = ''; mapbox.innerHTML = ''; tabsEl.innerHTML = ''; pane.innerHTML = `<div class="card"><h2>等老師開局…</h2>${qrBlock()}</div>`; return; }
@@ -268,7 +269,8 @@ if (role === 'red' || role === 'blue') {
   let v = null, prev = null, orders = [], sel = null, pick = { inf: 0, cav: 0 }, key = '', ordRaw = null, busy = false, tab = 'report', playing = false, firstLoad = true;
   const sent = () => !!(ordRaw && v && ordRaw.gid === v.gid && ordRaw.turn === v.turn);
   const remain = n => { const u = v.mine[n] || { inf: 0, cav: 0 }; let i = u.inf, c = u.cav; for (const o of orders) if (o.from === n) { i -= o.inf; c -= o.cav; } return { inf: i, cav: c }; };
-  const label = n => (R.NODES[n].own ? (R.NODES[n].own === me ? '我方' : '敵方') + R.nodeName(n).slice(2) : R.nodeName(n));
+  const label = n => (R.NODES[n].kind === 'camp' ? (R.NODES[n].own === me ? '我方營壘' : '敵方營壘') : R.nodeName(n));
+  const knows = n => v.status !== 'playing' || (v.known || []).includes(n);
   const reach = () => { if (!sel || pick.inf + pick.cav <= 0) return []; const one = R.ADJ[sel].slice(); if (pick.inf > 0) return one; const two = []; for (const a of one) for (const b of R.ADJ[a]) if (b !== sel && !one.includes(b) && !two.includes(b)) two.push(b); return [...one, ...two]; };
   const pathTo = n => { if (R.ADJ[sel].includes(n)) return [n]; const mids = R.ADJ[sel].filter(a => R.ADJ[a].includes(n)); mids.sort((a, b) => (v.enemy[a] ? 1 : 0) - (v.enemy[b] ? 1 : 0)); return [mids[0], n]; };
   const cutOff = () => !!(v.mine[sel] && v.mine[sel].iso), mult = () => (v.stock <= 0 || cutOff() ? v.cfg.hungry : 1);
@@ -277,15 +279,16 @@ if (role === 'red' || role === 'blue') {
     if (e) { const d = (e.inf + e.cav) * (e.dug ? c.fort : 1) * (R.isFord(n) ? c.ford : 1); notes.push(`有敵軍 ${units(e.inf, e.cav)}${e.dug ? '（有壘）' : ''}，守方戰力約 ${f(d)}；你派去的戰力 ${f(myP)}${R.isFord(sel) ? '（從河谷往上攻減半）' : ''}${v.stock <= 0 ? '（挨餓減半）' : cutOff() ? '（被隔開、挨餓減半）' : ''}：${myP > d ? '打得下來' : '打不下來，會折損一半'}`); warn = myP <= d; }
     else if (!v.see.includes(n)) notes.push('看不到那裡有沒有敵軍');
     if (R.isFord(n)) notes.push('進入河谷：在河谷低處戰力減半');
-    if (n === R.ROAD[foe][1]) notes.push('敵方糧道近段：站上去敵軍就斷糧。但這裡緊貼敵營，敵軍下一回合就能出兵反擊，你還來不及築壘');
-    if (n === R.ROAD[foe][0]) notes.push('敵方糧道遠段：站上去敵軍就斷糧。這裡離敵營 2 格，敵軍援兵要走 2 回合才到，你有時間築壘');
+    if (n === R.ROAD[foe][1] && knows(n)) notes.push('敵方糧道（緊貼敵營的一格）：站上去敵軍就斷糧。但敵軍下一回合就能出兵反擊，你還來不及築壘');
+    if (n === R.ROAD[foe][0] && knows(n)) notes.push('敵方糧道（離敵營 2 格的一格）：站上去敵軍就斷糧。敵軍援兵要走 2 回合才到，你有時間築壘');
+    if (R.ROAD[me].includes(n)) notes.push('我方糧道：派兵守在這裡，敵軍就不容易站上來');
     if (n === R.CAMP[foe]) notes.push('敵方營壘：攻下來就贏了，但守軍有壘 ×' + c.fort);
     return { t: notes.join('；'), warn };
   };
   const draw = stage => {
     const b = stage === 'before' && prev && prev.gid === v.gid ? prev : null, over = v.status !== 'playing';
     const arrows = playing || over ? [] : orders.map(o => ({ side: me, ...o }));
-    mapbox.innerHTML = boardSvg({ bottom: me, mineName: '我方', foeName: '敵方', units: { [me]: b ? b.mine : v.mine, [foe]: b ? b.enemy : v.enemy }, see: over ? null : new Set(b ? b.see : v.see),
+    mapbox.innerHTML = boardSvg({ bottom: me, mineName: '我方', foeName: '敵方', units: { [me]: b ? b.mine : v.mine, [foe]: b ? b.enemy : v.enemy }, see: over ? null : new Set(b ? b.see : v.see), knownRoad: new Set([...R.ROAD[me], ...R.ROAD[foe].filter(knows)]),
       cut: { [me]: b ? b.cut : v.cut, [foe]: b ? b.cutting : v.cutting }, showFoeCut: true, sel: playing ? null : sel, targets: playing || sent() || over ? [] : reach(), orders: arrows, hot: !playing && !over && !sent() });
   };
   async function playback() { if (!v || !v.lastTurn || playing) return; playing = true; sel = null; setPlayed(v.gid + ':' + v.lastTurn); render(); await runPlayback(mapbox, capEl, v.report, `第 ${v.lastTurn} 回合`, draw, s => (s === me ? '我方' : '敵方（看得到的）'), label); playing = false; tab = 'report'; render(); }
@@ -327,7 +330,7 @@ if (role === 'red' || role === 'blue') {
       else if (v.lastTurn) h = `${alert}<div class="card"><h2>第 ${v.lastTurn} 回合戰報</h2>${repList(noMoves(v.report))}<div class="row" style="margin-top:8px"><button class="btn" data-a="replay">在地圖上重播</button></div><div class="hint" style="margin-top:10px">接著下第 ${v.turn} 回合的命令：<b>點地圖上自己的部隊</b>。</div></div>
         ${v.history.length > 1 ? `<details><summary>先前各回合戰報</summary>${[...v.history].reverse().slice(1).map(x => `<div><b>第 ${x.turn} 回合</b>${repList(x.lines)}</div>`).join('')}</details>` : ''}`;
       else h = `<div class="card"><h2>你是${SN[me]}：三句話看懂</h2><ul class="rep">
-        <li><b>${me === 'red' ? '左邊（西）是我方，右邊（東）是敵方。' : '右邊（東）是我方，左邊（西）是敵方。'}</b>部隊都在營壘裡。糧車每一回合從${me === 'red' ? '南邊' : '東北邊'}的糧倉，沿著那條黃色大路（糧道）運進營。敵方的糧道在${me === 'red' ? '他們營壘的東北邊' : '他們營壘的南邊'}。</li>
+        <li><b>${me === 'red' ? '左邊（西）是我方，右邊（東）是敵方。' : '右邊（東）是我方，左邊（西）是敵方。'}</b>部隊都在營壘裡。糧車每一回合從${me === 'red' ? '南邊' : '東北邊'}的糧倉，沿著那條黃色大路（糧道）運進營。<b>敵方的糧道在哪裡，地圖上沒有標</b>：派兵靠近去看（騎兵看得遠），看到糧車經過，那條路才會標出來。</li>
         <li><b>敵軍站上你的糧道，你就斷糧。</b>存糧只夠 ${c.stock} 回合；吃完全軍戰力減半，再 ${c.starve} 回合就潰散。反過來，你也可以派兵走北路或南路繞過去，站上敵人的糧道。</li>
         <li><b>點自己的部隊，選要派幾個，再點要去的地方。</b>步卒一回合走一格，騎兵走兩格。走進有敵軍的點位就開打，人多的贏；守在壘裡的戰力加倍，站在河谷低處的減半。</li></ul>
         <div class="hint">灰影加問號＝看不到的地方。下好命令按最下面「送出」。</div></div>`;
