@@ -81,9 +81,9 @@ const STYLES = [
 
 const q = new URLSearchParams(location.search);
 const POV = ['red', 'blue'].includes(q.get('pov')) ? q.get('pov') : '', HIDE = POV === 'red' ? 'b' : POV === 'blue' ? 'r' : '';
-const DEMO = [['red', 'rC', 6, 0, { flag: true }], ['red', 'nh', 0, 2, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]];   // 示範用的部隊
+const ANIM = !!q.get('demo') && POV === 'red';
+const DEMO = ANIM ? [['red', 'rC', 3, 0, { flag: true }], ['red', 'gp', 3, 0, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]] : [['red', 'rC', 6, 0, { flag: true }], ['red', 'nh', 0, 2, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]];   // 示範用的部隊
 const SEEN = POV ? new Set(DEMO.filter(d => d[0] === POV).flatMap(d => [d[1], ...[...ROADS, ...TRAILS].flatMap(([a, b]) => (a === d[1] ? [b] : b === d[1] ? [a] : []))]).filter(n => !n.endsWith('D')).concat(POV === 'red' ? 'rD' : 'bD')) : null;
-const visAt = (x, z) => { if (!SEEN) return 1; let d = 99; for (const n of SEEN) d = Math.min(d, Math.hypot(x - ND[n][0], z - ND[n][1])); return 1 - sm(4.4, 7.4, d); };
 // ====================== 建場景 ======================
 const canvas = document.getElementById('c'), ov = document.getElementById('ov');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -119,9 +119,6 @@ function terrainTexture(S) {
     const R = S.key === 'milnight' ? '#ff5a4a' : '#c8322b';
     if (POV !== 'blue') { ctx.save(); ctx.translate(...P('rR1')); ctx.rotate(-Math.PI / 2); ctx.fillStyle = S.key === 'milnight' ? '#ffb347' : '#a0201a'; ctx.font = `800 ${0.82 * u}px sans-serif`; ctx.fillText('主要補給線', 2.9 * u, -1.25 * u); ctx.restore(); }
   }
-  if (SEEN) { const fg = document.createElement('canvas'); fg.width = W; fg.height = Ht; const f = fg.getContext('2d'); f.fillStyle = S.key === 'milnight' ? 'rgba(0,0,0,.72)' : 'rgba(10,14,26,.66)'; f.fillRect(0, 0, W, Ht); f.globalCompositeOperation = 'destination-out';
-    for (const n of SEEN) { const [px, py] = P(n), r0 = 4.4 * W / WX, r1 = 7.4 * W / WX, gr = f.createRadialGradient(px, py, r0, px, py, r1); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = gr; f.beginPath(); f.arc(px, py, r1, 0, 7); f.fill(); }
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(fg, 0, 0); }
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
 }
 function standeeTex(kind, col) {
@@ -144,6 +141,15 @@ function build(idx) {
   for (let i = 0; i < p.count; i++) { let h = H(p.getX(i), p.getZ(i)); if (S.quant) h = h < -0.12 ? -S.quant : Math.round(h / S.quant) * S.quant; p.setY(i, h); }
   g.computeVertexNormals();
   const tm = mat({ ...S.terrain, color: 0xffffff, flat: S.flat }); tm.map = terrainTexture(S); const ter = new THREE.Mesh(g, tm); ter.receiveShadow = true; scene.add(ter);
+  // 戰場迷霧：一張蓋在地形上的半透明暗色圖層，LIT 裡的每個亮點 [x, z, 強度] 會在上面挖出一個亮區，可以隨時重畫
+  const LIT = [], fogCv = document.createElement('canvas'); fogCv.width = fogCv.height = 384; const fogTex = new THREE.CanvasTexture(fogCv); let fogMesh = null;
+  const visAt = (x, z) => { if (!POV) return 1; let v = 0; for (const [lx, lz, a] of LIT) v = Math.max(v, a * (1 - sm(4.4, 7.4, Math.hypot(x - lx, z - lz)))); return v; };
+  function fogDraw() { const f = fogCv.getContext('2d'), N = fogCv.width; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, N, N); f.fillStyle = S.key === 'milnight' ? 'rgba(0,0,0,.74)' : 'rgba(10,14,26,.68)'; f.fillRect(0, 0, N, N); f.globalCompositeOperation = 'destination-out';
+    for (const [x, z, a] of LIT) { const px = (x / WX + 0.5) * N, py = (z / WZ + 0.5) * N, r0 = 4.4 * N / WX, r1 = 7.4 * N / WX, gr = f.createRadialGradient(px, py, r0, px, py, r1); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = gr; f.beginPath(); f.arc(px, py, r1, 0, 7); f.fill(); } fogTex.needsUpdate = true; }
+  const dk = new Map(), v3 = new THREE.Vector3();
+  function dimAll() { scene.traverse(o => { if (!o.isMesh || o === ter || o === fogMesh || !o.material || !(o.userData.m0 || o.material).color) return; const m0 = o.userData.m0 || (o.userData.m0 = o.material), hx = m0.color.getHex(); if (hx === (POV === 'red' ? RED : BLUE) || hx === 0xffffff || hx === 0xfbf7ee) return; o.getWorldPosition(v3);
+      if (visAt(v3.x, v3.z) > 0.5) { o.material = m0; return; } if (!dk.has(m0)) { const m = m0.clone(); m.color.multiplyScalar(0.36); if (m.emissive) m.emissive.multiplyScalar(0.3); dk.set(m0, m); } o.material = dk.get(m0); }); }
+  if (POV) { fogMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false })); fogMesh.renderOrder = 2; scene.add(fogMesh); for (const n of SEEN) LIT.push([ND[n][0], ND[n][1], 1]); fogDraw(); }
   const base = new THREE.Mesh(new THREE.BoxGeometry(WX, 3, WZ), mat({ ...S.wood, color: S.key === 'paper' ? 0xe6dcc8 : S.key === 'milday' ? 0x4b5a3a : S.key === 'milnight' ? 0x121a17 : S.key === 'bronze' ? 0x1c2a25 : S.key === 'mural' ? 0xb39a72 : 0x9c8256 })); base.position.y = -2.6; scene.add(base);
   const Y = (x, z) => { let h = H(x, z); if (S.quant) h = Math.round(h / S.quant) * S.quant; return Math.max(h, 0); };
   const M = { red: mat(S.unit('red')), blue: mat(S.unit('blue')), trim: mat({ ...S.unit('red'), color: S.trim }), wood: mat(S.wood), sack: mat({ ...S.wood, color: S.key === 'bronze' ? 0xe9c75a : 0xe6cf8f }) };
@@ -254,16 +260,32 @@ function build(idx) {
   function badge(side, node, ni, nc) { const cv = document.createElement('canvas'); cv.width = 220; cv.height = 76; const c = cv.getContext('2d'), t = [ni ? '步 ' + ni : '', nc ? '騎 ' + nc : ''].filter(Boolean).join('　'); c.fillStyle = side === 'red' ? '#b3261e' : '#1f4e9c'; c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.roundRect ? c.roundRect(4, 6, 212, 64, 32) : c.rect(4, 6, 212, 64); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '800 38px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 110, 40);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(3.6, 1.25, 1); sp.renderOrder = 20; const [x, z] = ND[node]; sp.position.set(x, Y(x, z) + (node.endsWith('C') ? 5.4 : 3.9), z); scene.add(sp); }
   const SQ = DEMO;
-  for (const [side, node, ni, nc, o] of SQ) { if (POV && side !== POV) continue; squad(side, node, ni, nc, o); badge(side, node, ni, nc); }
+  const GRP = {};
+  for (const [side, node, ni, nc, o] of SQ) { const n0 = scene.children.length; squad(side, node, ni, nc, o); badge(side, node, ni, nc); const objs = scene.children.slice(n0), [cx, cz] = ND[node];
+    for (const ob of objs) { ob.userData.off = [ob.position.x - cx, ob.position.z - cz]; ob.userData.hgt = ob.position.y - Y(ob.position.x, ob.position.z); if (POV && side !== POV && !SEEN.has(node)) ob.visible = false; } GRP[node] = objs; }
+  const place = (objs, x, z) => { for (const ob of objs) { const px = x + ob.userData.off[0], pz = z + ob.userData.off[1]; ob.position.set(px, Y(px, pz) + ob.userData.hgt, pz); } };
+  if (ANIM) {   // 展示動畫：紅軍三個步卒從前哨高地下到河谷、渡河到藍軍陣前，暗處逐步現形
+    const cap = t => { document.getElementById('cap').innerHTML = `<b>展示：渡河之後，暗處怎麼現形</b>${t}`; }, lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
+    const base = LIT.map(l => l.slice()), M = GRP.gp, path = ['gp', 'dv', 'bq'], show = (node, on) => { for (const ob of GRP[node]) ob.visible = on; };
+    const reveal = { dv: ['dv', 'bq'], bq: ['bq', 'ne', 'bC', 'bs'] }, text = ['紅軍 3 個步卒在前哨高地。河對岸一片暗：看得到山和河，看不到那裡有沒有敵軍。', '下到河谷：對岸的「藍軍陣前」進入視野，亮了起來，那裡沒有敵軍。', '渡河站上藍軍陣前：旁邊的藍軍本陣（步卒 5）和陣前南坡的藍軍（步卒 1、騎兵 2）現形。東北邊還是暗的，藍軍的糧道仍然沒找到。'];
+    let t0 = performance.now(), ph = -1, lastDim = 0; const DUR = [2600, 2400, 2600, 2400, 6500];   // 等、走、等、走、停留
+    const tick = now => { let t = now - t0, p = 0; while (p < DUR.length && t >= DUR[p]) { t -= DUR[p]; p++; }
+      if (p >= DUR.length) { t0 = now; ph = -1; LIT.length = 0; base.forEach(l => LIT.push(l.slice())); place(M, ...ND.gp); show('bC', false); show('bs', false); fogDraw(); dimAll(); requestAnimationFrame(tick); return; }
+      if (p !== ph) { ph = p; if (p === 0) cap(text[0]); if (p === 2) { cap(text[1]); reveal.dv.forEach((n, i) => LIT.push([ND[n][0], ND[n][1], i ? 0 : 1, 1])); } if (p === 4) { cap(text[2]); reveal.bq.forEach((n, i) => LIT.push([ND[n][0], ND[n][1], i ? 0 : 1, 1])); show('bC', true); show('bs', true); } }
+      for (const l of LIT) if (l[3]) l[2] = Math.min(1, l[2] + 0.03);   // 新看到的地方漸漸亮起來
+      const mv = LIT.findIndex(l => l[3] === 2); if (mv >= 0) LIT.splice(mv, 1);
+      if (p === 1 || p === 3) { const a = ND[path[p === 1 ? 0 : 1]], b = ND[path[p === 1 ? 1 : 2]], k = ease(t / DUR[p]), x = lerp(a[0], b[0], k), z = lerp(a[1], b[1], k); place(M, x, z); LIT.push([x, z, 1, 2]); }   // 部隊走到哪裡，身邊就亮到哪裡
+      fogDraw(); if (now - lastDim > 140) { dimAll(); lastDim = now; } frame(); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
   if (POV && q.get('qm')) {   // （舊做法，網址加 &qm=1）某一方看到的畫面：只看得到自己部隊所在與相鄰的點位，其餘打問號；敵軍、敵方糧道與糧倉都不畫
     const seen = new Set(); for (const [side, node] of SQ) if (side === POV) { seen.add(node); for (const [a, b] of [...ROADS, ...TRAILS]) { if (a === node) seen.add(b); if (b === node) seen.add(a); } }
     for (const n in ND) { if (n.endsWith('D') || seen.has(n)) continue; const cv = document.createElement('canvas'); cv.width = cv.height = 96; const c = cv.getContext('2d'); c.fillStyle = 'rgba(55,62,78,.82)'; c.beginPath(); c.arc(48, 48, 42, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff'; c.font = '800 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('？', 48, 52);
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(2.3, 2.3, 1); sp.renderOrder = 15; const [x, z] = ND[n]; sp.position.set(x, Y(x, z) + (n.endsWith('C') ? 4.2 : 1.7), z); scene.add(sp); } }
-  if (POV !== 'blue') { orderArrow('red', ['nh', 'nw', 'ne'], '騎兵 2'); orderArrow('red', ['rC', 'gp'], '步卒 2'); } if (POV !== 'red') orderArrow('blue', ['bs', 'ds'], '步卒 1　騎兵 2');
+  if (!ANIM) { if (POV !== 'blue') { orderArrow('red', ['nh', 'nw', 'ne'], '騎兵 2'); orderArrow('red', ['rC', 'gp'], '步卒 2'); } if (POV !== 'red') orderArrow('blue', ['bs', 'ds'], '步卒 1　騎兵 2'); }
   for (const [a, b] of ROADS) { if (HIDE && a[0] === HIDE) continue; const [x1, z1] = ND[a], [x2, z2] = ND[b]; cart((x1 + x2) / 2 + 0.2, (z1 + z2) / 2 + 0.2, Math.atan2(-(z2 - z1), x2 - x1)); }
   }
-  if (SEEN) { const dk = new Map(), v = new THREE.Vector3(); scene.traverse(o => { if (!o.isMesh || !o.material || !o.material.color || (o.geometry.parameters && o.geometry.parameters.width === WX)) return; const hx = o.material.color.getHex(); if (hx === (POV === 'red' ? RED : BLUE) || hx === 0xffffff || hx === 0xfbf7ee) return; o.getWorldPosition(v); if (visAt(v.x, v.z) > 0.5) return;
-      if (!dk.has(o.material)) { const m = o.material.clone(); m.color.multiplyScalar(0.36); if (m.emissive) m.emissive.multiplyScalar(0.3); dk.set(o.material, m); } o.material = dk.get(o.material); }); }
+  if (POV) dimAll();
   drawOverlay(); frame();
   document.getElementById('cap').innerHTML = `<b>${S.name}${POV ? (POV === 'red' ? '：紅軍同學看到的畫面' : '：藍軍同學看到的畫面') : ''}</b>${POV ? '只看得到自己的部隊和相鄰一格；其餘地方變暗，只剩地形；敵軍、敵方的糧道與糧倉都不顯示。' : S.note}`;
   [...document.querySelectorAll('#bar button')].forEach(b => b.classList.toggle('on', +b.dataset.i === idx));
