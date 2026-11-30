@@ -52,7 +52,7 @@ for (let k = 0; k < NG; k++) {
     const ord = s => { const L = []; for (const n in g.u[s]) { const u = g.u[s][n]; if (rnd() < 0.5) continue; const a = pick(R.ADJ[n]), i = Math.floor(rnd() * (u.inf + 1)), c = Math.floor(rnd() * (u.cav + 1)); if (n === R.CAMP[s] && i + c >= u.inf + u.cav && rnd() < 0.9) continue; L.push({ from: n, path: i === 0 && rnd() < 0.5 ? [a, pick(R.ADJ[a])] : [a], inf: i, cav: c }); } return L; };
     const t = g.turn; g = R.resolveTurn(g, { red: ord('red'), blue: ord('blue') }, k % 2 === 0);
     for (const s of ['red', 'blue']) { ok(R.unitsLeft(g, s) + g.lost[s] === 10, '兵力守恆'); ok(g.stock[s] >= 0 && g.stock[s] <= 2, '存糧範圍'); for (const n in g.u[s]) ok(!(g.u[R.other(s)][n]) && g.u[s][n].inf >= 0 && g.u[s][n].cav >= 0 && g.u[s][n].inf + g.u[s][n].cav > 0, '同一點位不會有兩軍、沒有負數'); }
-    ok(g.turn <= 12 && (g.status !== 'playing' || g.turn === t + 1), '回合推進');
+    ok(g.turn <= R.DEFAULTS.turns && (g.status !== 'playing' || g.turn === t + 1), '回合推進');
     if (k % 2) { const v = R.viewFor(g, 'red'), see = new Set(v.see); if (g.status === 'playing') for (const n in v.enemy) ok(see.has(n), '資訊不外洩'); JSON.stringify(v); }
   }
   ok(g.result && g.how, '結局完整'); st[g.status]++; st.len += g.turn; st.how[g.how] = (st.how[g.how] || 0) + 1;
