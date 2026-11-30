@@ -79,7 +79,7 @@ async function runPlayback(box, capEl, lines, label, draw, nm = s => SN[s], lab 
   capEl.hidden = false;
   capEl.onclick = e => { const a = e.target.closest('[data-c]'); if (a && a.dataset.c === 'skip') ctl.stop = true; ctl._res && ctl._res(); };
   const cap = (t, i, n) => { capEl.innerHTML = `<div class="capt"><b>${label}（${i + 1}／${n}）</b>${esc(t)}</div><div class="capb"><button data-c="next">下一步 ▶</button><button data-c="skip">略過</button></div>`; };
-  await playEvents(box, steps, cap, ctl, draw);
+  if (!(V3.active() && await V3.play(steps, label, draw, cap, ctl)) && !ctl.stop) await playEvents(box, steps, cap, ctl, draw);
   capEl.hidden = true; runPlayback.ctl = null;
 }
 const stopPlayback = () => { const c = runPlayback.ctl; if (c) { c.stop = true; c._res && c._res(); } };
@@ -150,9 +150,46 @@ $('#top .side').textContent = role === 'ref' ? `老師（裁判）｜房號 ${ro
 const net = await makeBackend();
 if (!net) { app.innerHTML = `<div class="card"><h2>連不上線</h2><p>這台裝置載入不了連線程式，可能是網路不通，或網路擋住了 Google 的服務。請換一個網路（例如手機熱點）再重新整理。</p></div>`; await new Promise(() => { }); }
 const setTurn = (t, max, over) => ($('#tturn').textContent = over ? '已結束' : `第 ${t}／${max} 回合`);
-app.innerHTML = `<div id="hud"></div><div id="main"><div id="mapwrap"><div id="mapbox"></div><div id="cap" hidden></div></div><div id="side"><div id="tabs"></div><div id="pane"></div></div></div>`;
+app.innerHTML = `<div id="hud"></div><div id="main"><div id="mapwrap"><div id="mapbox"></div><div id="map3" hidden></div><div id="cap" hidden></div></div><div id="side"><div id="tabs"></div><div id="pane"></div></div></div>`;
 const hud = $('#hud'), mapbox = $('#mapbox'), capEl = $('#cap'), tabsEl = $('#tabs'), pane = $('#pane');
 if (WIDE || innerWidth >= 900) $('#side').prepend(capEl);   // 寬螢幕：字幕放在地圖右邊，才不會被擠到畫面外
+// ====================== 立體地圖 ======================
+// 立體地圖是另一頁 scene.html，放在 #map3 裡的內嵌框（iframe）。平面地圖照常畫在 #mapbox（只是藏起來），
+// 這樣點選、下令的程式完全不用改：立體地圖上的輕點，會轉成平面地圖同一個點位的點擊。載入失敗就自動退回平面地圖。
+const V3 = (() => {
+  const can = location.protocol !== 'file:' && !window.LD_BUNDLED && !!window.WebGLRenderingContext;
+  const saved = (() => { try { return localStorage.getItem('ld:view'); } catch (e) { return null; } })();
+  let on = can && (params.get('v') || saved || (/github\.io$/.test(location.hostname) ? '3d' : '2d')) === '3d';
+  let ready = false, fr = null, last = null, sent = '', hold = false, shown = true, tmr = null, dog = null, onStep = null, onPlayed = null;
+  const box = $('#map3'), btn = document.createElement('button'); btn.id = 'vsw';
+  if (can) $('#top').insertBefore(btn, $('#net'));
+  const post = m => { try { fr && fr.contentWindow.postMessage({ ld: 1, ...m }, '*'); } catch (e) { } };
+  const toState = o => ({ pov: o.see ? o.bottom : '', units: o.units, see: o.see ? [...o.see] : null, known: o.knownRoad ? [...o.knownRoad] : null, cut: o.cut || {}, sel: o.sel || null, targets: o.targets || [],
+    orders: (o.orders || []).map(x => ({ side: x.side, from: x.from, path: x.path, inf: x.inf, cav: x.cav })) });
+  const flush = () => { if (!on || !ready || hold || !last) return; const j = JSON.stringify(last); if (j === sent) return; sent = j; post({ t: 'state', st: last }); };
+  const sync = () => {
+    btn.textContent = on ? '切到平面' : '切到立體'; document.body.classList.toggle('v3on', on); box.hidden = !on || !shown;
+    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=17'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
+  };
+  const fail = () => { if (!on) return; on = false; clearTimeout(tmr); clearTimeout(dog); if (fr) { fr.remove(); fr = null; } sync(); toast('立體地圖沒有載入成功，已改用平面地圖', '#52606d'); const f = onPlayed; onPlayed = null; f && f(false); };
+  btn.onclick = () => { if (onPlayed) return toast('演出中，等這一回合播完再切換', '#52606d'); on = !on; try { localStorage.setItem('ld:view', on ? '3d' : '2d'); } catch (e) { } sent = ''; sync(); flush(); };
+  addEventListener('message', e => { const m = e.data; if (!m || !m.ld || !fr || e.source !== fr.contentWindow) return;
+    if (m.t === 'ready') { ready = true; clearTimeout(tmr); sent = ''; flush(); }
+    else if (m.t === 'fail') { if (!ready) fail(); }
+    else if (m.t === 'lost') fail();
+    else if (m.t === 'tap') { const el = mapbox.querySelector(`.hot[data-node="${m.node}"]`); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+    else if (m.t === 'step') { clearTimeout(dog); dog = setTimeout(fail, 30000); onStep && onStep(m.text, m.i, m.n); }
+    else if (m.t === 'played') { clearTimeout(dog); const f = onPlayed; onPlayed = null; sent = ''; f && f(true); } });
+  sync();
+  return {
+    active: () => on && ready,
+    push(o) { shown = !!o; if (o) last = toState(o); sync(); flush(); },
+    // 一回合的演出：先向畫圖的函式要「演出前」和「演出後」兩個局面，再交給立體地圖自己演
+    play(steps, label, draw, cap, ctl) { hold = true; draw('before'); const before = last; draw('after'); const after = last; hold = false;
+      return new Promise(res => { onStep = cap; onPlayed = ok => { onStep = null; ctl._res = null; res(ok); }; ctl._res = () => post({ t: ctl.stop ? 'skip' : 'next' }); clearTimeout(dog); dog = setTimeout(fail, 30000); post({ t: 'play', label, steps, before, after }); }); },
+  };
+})();
+function renderMap(o) { mapbox.innerHTML = o ? boardSvg(o) : ''; V3.push(o); }
 const playedKey = `liangdao:played:${room}:${role}`;
 const getPlayed = () => { try { return sessionStorage.getItem(playedKey) || ''; } catch (e) { return getPlayed._v || ''; } };
 const setPlayed = v => { getPlayed._v = v; try { sessionStorage.setItem(playedKey, v); } catch (e) { } };
@@ -184,7 +221,7 @@ if (role === 'ref') {
   const draw = stage => {
     const b = stage === 'before' && before, arrows = [];
     if (!playing && g.status === 'playing') for (const s of ['red', 'blue']) if (valid(s)) for (const o of R.sanitize(g, s, ord[s].o)) arrows.push({ side: s, ...o });
-    mapbox.innerHTML = boardSvg({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: b ? { red: before.red, blue: before.blue } : { red: withDug(g, 'red'), blue: withDug(g, 'blue') }, see: null, cut: b ? before.cut : g.cut, allCarts: true, orders: arrows, hot: false });
+    renderMap({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: b ? { red: before.red, blue: before.blue } : { red: withDug(g, 'red'), blue: withDug(g, 'blue') }, see: null, cut: b ? before.cut : g.cut, allCarts: true, orders: arrows, hot: false });
   };
   async function playback() {
     const L = g.log.at(-1); if (!L || playing) return; if (lobby) { setPlayed(g.gid + ':' + L.turn); render(); return; } playing = true; setPlayed(g.gid + ':' + L.turn); render();
@@ -261,10 +298,10 @@ if (role === 'ref') {
 // ====================== 投影幕 ======================
 if (role === 'screen') {
   let v = null; const ord = { red: null, blue: null }; let playing = false, firstLoad = true;
-  const draw = () => { mapbox.innerHTML = boardSvg({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: { red: v.red, blue: v.blue }, see: null, cut: v.cut, allCarts: true, hot: false, knownRoad: new Set(['red', 'blue'].flatMap(s => (v.pub && v.pub[s] ? R.ROAD[s] : []))) }); };
+  const draw = () => { renderMap({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: { red: v.red, blue: v.blue }, see: null, cut: v.cut, allCarts: true, hot: false, knownRoad: new Set(['red', 'blue'].flatMap(s => (v.pub && v.pub[s] ? R.ROAD[s] : []))) }); };
   async function playback() { if (!v || !v.lastTurn || playing) return; playing = true; setPlayed(v.gid + ':' + v.lastTurn); render(); await runPlayback(mapbox, capEl, v.report, `第 ${v.lastTurn} 回合`, draw); playing = false; render(); }
   const render = () => {
-    if (!v) { hud.innerHTML = ''; mapbox.innerHTML = ''; tabsEl.innerHTML = ''; pane.innerHTML = `<div class="card"><h2>等老師開局…</h2>${qrBlock()}</div>`; return; }
+    if (!v) { hud.innerHTML = ''; renderMap(null); tabsEl.innerHTML = ''; pane.innerHTML = `<div class="card"><h2>等老師開局…</h2>${qrBlock()}</div>`; return; }
     const over = v.status !== 'playing'; setTurn(v.turn, v.cfg.turns, over);
     const ok = s => ord[s] && ord[s].gid === v.gid && ord[s].turn === v.turn;
     hud.innerHTML = `<div class="res">${over ? esc(v.result) : `第 ${v.turn} 回合（共 ${v.cfg.turns} 回合）`}</div>`;
@@ -308,12 +345,12 @@ if (role === 'red' || role === 'blue') {
   const draw = stage => {
     const b = stage === 'before' && prev && prev.gid === v.gid ? prev : null, over = v.status !== 'playing';
     const arrows = playing || over ? [] : orders.map(o => ({ side: me, ...o }));
-    mapbox.innerHTML = boardSvg({ bottom: me, mineName: '我方', foeName: '敵方', units: { [me]: b ? b.mine : v.mine, [foe]: b ? b.enemy : v.enemy }, see: over ? null : new Set(b ? b.see : v.see), knownRoad: new Set([...R.ROAD[me], ...R.ROAD[foe].filter(knows)]),
+    renderMap({ bottom: me, mineName: '我方', foeName: '敵方', units: { [me]: b ? b.mine : v.mine, [foe]: b ? b.enemy : v.enemy }, see: over ? null : new Set(b ? b.see : v.see), knownRoad: new Set([...R.ROAD[me], ...R.ROAD[foe].filter(knows)]),
       cut: { [me]: b ? b.cut : v.cut, [foe]: b ? b.cutting : v.cutting }, showFoeCut: true, sel: playing ? null : sel, targets: playing || sent() || over ? [] : reach(), orders: arrows, hot: !playing && !over && !sent() });
   };
   async function playback() { if (!v || !v.lastTurn || playing) return; playing = true; sel = null; setPlayed(v.gid + ':' + v.lastTurn); render(); await runPlayback(mapbox, capEl, v.report, `第 ${v.lastTurn} 回合`, draw, s => (s === me ? '我方' : '敵方（看得到的）'), label); playing = false; tab = 'report'; render(); }
   function render() {
-    if (!v) { hud.innerHTML = ''; mapbox.innerHTML = ''; tabsEl.innerHTML = ''; pane.innerHTML = `<div class="card"><h2>你是${SN[me]}</h2><p>等老師開局…（房號 ${room}）</p></div>`; bar.style.display = 'none'; return; }
+    if (!v) { hud.innerHTML = ''; renderMap(null); tabsEl.innerHTML = ''; pane.innerHTML = `<div class="card"><h2>你是${SN[me]}</h2><p>等老師開局…（房號 ${room}）</p></div>`; bar.style.display = 'none'; return; }
     const c = v.cfg, over = v.status !== 'playing'; setTurn(v.turn, c.turns, over);
     const tot = Object.values(v.mine).reduce((t, u) => ({ inf: t.inf + u.inf, cav: t.cav + u.cav }), { inf: 0, cav: 0 });
     const state = v.stock <= 0 ? `<span class="pill h2">挨餓中｜戰力減半${v.cut ? `｜已斷糧 ${v.starve}／${c.starve} 回合` : ''}</span>` : v.cut ? '<span class="pill h1">糧道被截</span>' : '<span class="pill">糧道暢通</span>';

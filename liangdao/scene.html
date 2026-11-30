@@ -14,12 +14,16 @@
   #cap{position:fixed;left:10px;top:10px;right:10px;color:#fff;text-shadow:0 1px 4px #000,0 0 2px #000;font-size:14px;line-height:1.45;pointer-events:none}
   #cap b{font-size:19px;display:block}
   body.shot #bar{display:none}
+  #gbar{display:none} body.game #bar{display:none} body.game #c{height:calc(100% - 34px);bottom:auto} body.game #gbar{display:flex;gap:6px;align-items:center;position:fixed;left:0;right:0;bottom:0;height:34px;padding:0 6px;box-sizing:border-box;background:#0b1015;color:#cbd2d9;font-size:12px;white-space:nowrap;overflow:hidden} #gbar button{padding:4px 9px;border-radius:7px;border:1px solid #fff;background:transparent;color:#fff;font:inherit;font-weight:700;font-size:12.5px} #gbar span{overflow:hidden;text-overflow:ellipsis}
+  body.game #bar{padding:4px} body.game #bar button{min-width:0;padding:4px 3px;font-size:12px;border-width:1px} body.game #cap{pointer-events:auto;font-size:14px;background:#000b;padding:7px 9px;border-radius:9px} body.game #cap:empty{display:none} body.game #cap b{font-size:15px}
+  .capb{margin-top:5px;display:flex;gap:8px} .capb button{padding:6px 12px;border-radius:8px;border:0;font:inherit;font-weight:800;background:#f0c96a;color:#1f2933}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas><canvas id="ov"></canvas>
 <div id="cap"></div>
 <div id="bar"></div>
+<div id="gbar"><button id="gsty">換畫風</button><button id="gcam">視角回正</button><span>一指拖：轉視角　兩指：縮放、平移</span></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 // 戰場：和棋盤版同一張圖（河在中間，南邊紅軍、北邊藍軍），座標：x 東、z 南
@@ -81,6 +85,9 @@ const STYLES = [
 
 const q = new URLSearchParams(location.search);
 const POV = ['red', 'blue'].includes(q.get('pov')) ? q.get('pov') : '', HIDE = POV === 'red' ? 'b' : POV === 'blue' ? 'r' : '';
+const VH = () => Math.max(2, innerHeight - (GAME ? 34 : 0)), LS = q.get('game') ? Math.max(1, Math.min(1.65, 640 / innerWidth)) : 1;
+const GAME = !!q.get('game'), TEXB = {}; let RK = null, FOGON = !!POV, MYSIDE = POV || '', API = null, LAST = null;
+const hidRoad = (a, b) => (RK ? !(RK.has(a.endsWith('D') ? b : a) && RK.has(b.endsWith('C') ? a : b)) : !!(HIDE && a[0] === HIDE));   // 這一段糧道要不要藏起來（畫成一般小路）
 const ANIM = !!q.get('demo') && POV === 'red';
 const DEMO = ANIM ? [['red', 'rC', 3, 0, { flag: true }], ['red', 'gp', 3, 0, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]] : [['red', 'rC', 6, 0, { flag: true }], ['red', 'nh', 0, 2, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]];   // 示範用的部隊
 const SEEN = POV ? new Set(DEMO.filter(d => d[0] === POV).flatMap(d => [d[1], ...[...ROADS, ...TRAILS].flatMap(([a, b]) => (a === d[1] ? [b] : b === d[1] ? [a] : []))]).filter(n => !n.endsWith('D')).concat(POV === 'red' ? 'rD' : 'bD')) : null;
@@ -94,20 +101,21 @@ const mat = d => { const o = { color: d.color, flatShading: !!d.flat }; if (d.ty
 function terrainTexture(S) {
   const W = 1040, Ht = 1040, cv = document.createElement('canvas'); cv.width = W; cv.height = Ht; const ctx = cv.getContext('2d'), img = ctx.createImageData(W, Ht), hh = new Float32Array(W * Ht);
   const wx = i => (i / W - 0.5) * WX, wz = j => (j / Ht - 0.5) * WZ;
-  for (let j = 0; j < Ht; j++) for (let i = 0; i < W; i++) hh[j * W + i] = H(wx(i), wz(j));
+  const TB = TEXB[S.key]; if (TB) { hh.set(TB.hh); ctx.putImageData(TB.img, 0, 0); }
+  if (!TB) for (let j = 0; j < Ht; j++) for (let i = 0; i < W; i++) hh[j * W + i] = H(wx(i), wz(j));
   const step = S.step || 1, lvl = h => Math.floor((S.quant ? h + S.quant / 2 : h) / step), ew = S.edgeW || 1;
-  for (let j = 0; j < Ht; j++) for (let i = 0; i < W; i++) {
+  if (!TB) for (let j = 0; j < Ht; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i, h = hh[k], x = wx(i), z = wz(j), river = h < -0.12, hr = hh[j * W + Math.min(W - 1, i + ew)], hd = hh[Math.min(Ht - 1, j + ew) * W + i];
     const l = lvl(h), edge = S.step ? (river !== (hr < -0.12) || river !== (hd < -0.12) || (!river && (l !== lvl(hr) || l !== lvl(hd)))) : false;
     const slope = Math.hypot(hr - h, hd - h) / (WX / W * ew);
     const shade = Math.max(0.55, Math.min(1.25, 0.95 + ((hr - h) * 0.75 + (hd - h) * 0.55) / (WX / W * ew) * 0.42));
     const c = S.px(h, x, z, edge, river, l, slope, shade); img.data[k * 4] = c[0]; img.data[k * 4 + 1] = c[1]; img.data[k * 4 + 2] = c[2]; img.data[k * 4 + 3] = 255;
   }
-  ctx.putImageData(img, 0, 0);
+  if (!TB) { ctx.putImageData(img, 0, 0); TEXB[S.key] = { hh: hh.slice(), img }; }
   const P = n => [(ND[n][0] / WX + 0.5) * W, (ND[n][1] / WZ + 0.5) * Ht], u = W / 44;
   const stroke = (a, b, col, w, dash) => { ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.lineCap = 'round'; ctx.stroke(); };
   for (const [a, b] of TRAILS) stroke(a, b, S.trail[0], S.trail[1] * u / 8, S.trail[2] ? S.trail[2].map(v => v * u / 8) : null);
-  for (const [a, b] of ROADS) { if (HIDE && a[0] === HIDE) { if (!a.endsWith('D')) stroke(a, b, S.trail[0], S.trail[1] * u / 8, S.trail[2] ? S.trail[2].map(v => v * u / 8) : null); continue; } if (S.road[2]) stroke(a, b, S.road[2], (S.road[1] + 2.6) * u / 8); stroke(a, b, S.road[0], S.road[1] * u / 8); }
+  for (const [a, b] of ROADS) { if (hidRoad(a, b)) { if (!a.endsWith('D')) stroke(a, b, S.trail[0], S.trail[1] * u / 8, S.trail[2] ? S.trail[2].map(v => v * u / 8) : null); continue; } if (S.road[2]) stroke(a, b, S.road[2], (S.road[1] + 2.6) * u / 8); stroke(a, b, S.road[0], S.road[1] * u / 8); }
   if (S.key === 'loess') for (const n in ND) { if (n.endsWith('D')) continue; const R0 = (n.endsWith('C') ? 4.1 : 1.7) * u; ctx.setLineDash([]); for (const [c, w] of [['rgba(70,45,10,.8)', 0.5], ['#fff3b0', 0.26]]) { ctx.beginPath(); ctx.arc(...P(n), R0, 0, 7); ctx.strokeStyle = c; ctx.lineWidth = w * u; ctx.stroke(); } }
   else if (S.ring) for (const n in ND) { if (n.endsWith('D') || n.endsWith('C')) continue; ctx.beginPath(); ctx.arc(...P(n), 1.5 * u, 0, 7); ctx.strokeStyle = S.ring; ctx.lineWidth = 0.14 * u; ctx.setLineDash([]); ctx.stroke(); }
   if (S.cracks) { ctx.setLineDash([]); for (let k = 0; k < 46; k++) { let x = rnd() * W, y = rnd() * Ht, a = rnd() * 6.28; ctx.beginPath(); ctx.moveTo(x, y); for (let s = 0; s < 14; s++) { a += (rnd() - 0.5) * 1.1; x += Math.cos(a) * 18; y += Math.sin(a) * 18; ctx.lineTo(x, y); } ctx.strokeStyle = 'rgba(60,44,32,.35)'; ctx.lineWidth = 1 + rnd(); ctx.stroke(); }
@@ -117,7 +125,7 @@ function terrainTexture(S) {
     for (let gx = -20; gx <= 20; gx += 5) for (const zz of [-23.9, 23.9]) ctx.fillText(String(50 + gx / 5).padStart(2, '0'), (gx / WX + 0.5) * W, (zz / WZ + 0.5) * Ht);
     for (let gz = -20; gz <= 20; gz += 5) for (const xx of [-24.2, 24.2]) ctx.fillText(String(30 - gz / 5).padStart(2, '0'), (xx / WX + 0.5) * W, (gz / WZ + 0.5) * Ht);
     const R = S.key === 'milnight' ? '#ff5a4a' : '#c8322b';
-    if (POV !== 'blue') { ctx.save(); ctx.translate(...P('rR1')); ctx.rotate(-Math.PI / 2); ctx.fillStyle = S.key === 'milnight' ? '#ffb347' : '#a0201a'; ctx.font = `800 ${0.82 * u}px sans-serif`; ctx.fillText('主要補給線', 2.9 * u, -1.25 * u); ctx.restore(); }
+    if (RK ? RK.has('rR1') : POV !== 'blue') { ctx.save(); ctx.translate(...P('rR1')); ctx.rotate(-Math.PI / 2); ctx.fillStyle = S.key === 'milnight' ? '#ffb347' : '#a0201a'; ctx.font = `800 ${0.82 * u}px sans-serif`; ctx.fillText('主要補給線', 2.9 * u, -1.25 * u); ctx.restore(); }
   }
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
 }
@@ -143,13 +151,13 @@ function build(idx) {
   const tm = mat({ ...S.terrain, color: 0xffffff, flat: S.flat }); tm.map = terrainTexture(S); const ter = new THREE.Mesh(g, tm); ter.receiveShadow = true; scene.add(ter);
   // 戰場迷霧：一張蓋在地形上的半透明暗色圖層，LIT 裡的每個亮點 [x, z, 強度] 會在上面挖出一個亮區，可以隨時重畫
   const LIT = [], fogCv = document.createElement('canvas'); fogCv.width = fogCv.height = 384; const fogTex = new THREE.CanvasTexture(fogCv); let fogMesh = null;
-  const visAt = (x, z) => { if (!POV) return 1; let v = 0; for (const [lx, lz, a] of LIT) v = Math.max(v, a * (1 - sm(4.4, 7.4, Math.hypot(x - lx, z - lz)))); return v; };
+  const visAt = (x, z) => { if (!FOGON) return 1; let v = 0; for (const [lx, lz, a] of LIT) v = Math.max(v, a * (1 - sm(4.4, 7.4, Math.hypot(x - lx, z - lz)))); return v; };
   function fogDraw() { const f = fogCv.getContext('2d'), N = fogCv.width; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, N, N); f.fillStyle = S.key === 'milnight' ? 'rgba(0,0,0,.74)' : 'rgba(10,14,26,.68)'; f.fillRect(0, 0, N, N); f.globalCompositeOperation = 'destination-out';
     for (const [x, z, a] of LIT) { const px = (x / WX + 0.5) * N, py = (z / WZ + 0.5) * N, r0 = 4.4 * N / WX, r1 = 7.4 * N / WX, gr = f.createRadialGradient(px, py, r0, px, py, r1); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = gr; f.beginPath(); f.arc(px, py, r1, 0, 7); f.fill(); } fogTex.needsUpdate = true; }
   const dk = new Map(), v3 = new THREE.Vector3();
-  function dimAll() { scene.traverse(o => { if (!o.isMesh || o === ter || o === fogMesh || !o.material || !(o.userData.m0 || o.material).color) return; const m0 = o.userData.m0 || (o.userData.m0 = o.material), hx = m0.color.getHex(); if (hx === (POV === 'red' ? RED : BLUE) || hx === 0xffffff || hx === 0xfbf7ee) return; o.getWorldPosition(v3);
+  function dimAll() { scene.traverse(o => { if (!o.isMesh || o === ter || o === fogMesh || !o.material || !(o.userData.m0 || o.material).color) return; const m0 = o.userData.m0 || (o.userData.m0 = o.material), hx = m0.color.getHex(); if (hx === (MYSIDE === 'red' ? RED : MYSIDE === 'blue' ? BLUE : -1) || hx === 0xffffff || hx === 0xfbf7ee) return; o.getWorldPosition(v3);
       if (visAt(v3.x, v3.z) > 0.5) { o.material = m0; return; } if (!dk.has(m0)) { const m = m0.clone(); m.color.multiplyScalar(0.36); if (m.emissive) m.emissive.multiplyScalar(0.3); dk.set(m0, m); } o.material = dk.get(m0); }); }
-  if (POV) { fogMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false })); fogMesh.renderOrder = 2; scene.add(fogMesh); for (const n of SEEN) LIT.push([ND[n][0], ND[n][1], 1]); fogDraw(); }
+  if (POV || GAME) { fogMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false })); fogMesh.renderOrder = 2; scene.add(fogMesh); fogMesh.visible = FOGON; if (SEEN) for (const n of SEEN) LIT.push([ND[n][0], ND[n][1], 1]); fogDraw(); }
   const base = new THREE.Mesh(new THREE.BoxGeometry(WX, 3, WZ), mat({ ...S.wood, color: S.key === 'paper' ? 0xe6dcc8 : S.key === 'milday' ? 0x4b5a3a : S.key === 'milnight' ? 0x121a17 : S.key === 'bronze' ? 0x1c2a25 : S.key === 'mural' ? 0xb39a72 : 0x9c8256 })); base.position.y = -2.6; scene.add(base);
   const Y = (x, z) => { let h = H(x, z); if (S.quant) h = Math.round(h / S.quant) * S.quant; return Math.max(h, 0); };
   const M = { red: mat(S.unit('red')), blue: mat(S.unit('blue')), trim: mat({ ...S.unit('red'), color: S.trim }), wood: mat(S.wood), sack: mat({ ...S.wood, color: S.key === 'bronze' ? 0xe9c75a : 0xe6cf8f }) };
@@ -219,10 +227,11 @@ function build(idx) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(2.5, 0.9, 1); sp.position.set(mid[0], gy(mid[0], mid[1]) + 1.1, mid[1]); sp.renderOrder = 9; scene.add(sp);
   }
   function squad(side, node, ni, nc, o = {}) {
-    const [cx, cz] = ND[node], rot = side === 'red' ? Math.PI : 0, per = 2, n = ni * per, cols = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(n * 1.6)))); let k = 0;
-    for (let i = 0; i < n; i++, k++) soldier(side, cx + (o.dx || 0) + ((k % cols) - (cols - 1) / 2) * 0.62, cz + (o.dz || 0) + (Math.floor(k / cols) - 0.5) * 0.7 * (side === 'red' ? 1 : -1), rot);
-    for (let i = 0; i < nc * per; i++) rider(side, cx + (o.dx || 0) + (i - (nc * per - 1) / 2) * 1.15, cz + (o.dz || 0) + (o.cz != null ? o.cz : (ni ? 1.5 : 0)) * (side === 'red' ? -1 : 1), side === 'red' ? Math.PI / 2 : -Math.PI / 2);
-    if (o.dug) for (let a = 0; a < 20; a++) { const an = a / 20 * 6.283, r = 1.75; if (Math.abs(Math.sin(an)) < 0.2 && Math.cos(an) * (side === 'red' ? -1 : 1) > 0) continue; put(cyl(0.07, 0.09, 0.8, M.wood, 6), cx + Math.sin(an) * r, Y(cx, cz) + 0.4, cz + Math.cos(an) * r); }
+    const SC = GAME ? 1.45 : 1, sq0 = scene.children.length; const [cx, cz] = ND[node], rot = side === 'red' ? Math.PI : 0, per = GAME ? 1 : 2, n = ni * per, cols = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(n * 1.6)))); let k = 0;
+    for (let i = 0; i < n; i++, k++) soldier(side, cx + (o.dx || 0) + ((k % cols) - (cols - 1) / 2) * 0.62 * SC, cz + (o.dz || 0) + (Math.floor(k / cols) - 0.5) * 0.7 * SC * (side === 'red' ? 1 : -1), rot);
+    for (let i = 0; i < nc * per; i++) rider(side, cx + (o.dx || 0) + (i - (nc * per - 1) / 2) * 1.15 * SC, cz + (o.dz || 0) + (o.cz != null ? o.cz : (ni ? 1.5 * SC : 0)) * (side === 'red' ? -1 : 1), side === 'red' ? Math.PI / 2 : -Math.PI / 2);
+    if (GAME) for (const ob of scene.children.slice(sq0)) if (ob.isGroup) ob.scale.setScalar(1.3 * SC);
+    if (o.dug) for (let a = 0; a < 20; a++) { const an = a / 20 * 6.283, r = GAME ? 2.5 : 1.75; if (Math.abs(Math.sin(an)) < 0.2 && Math.cos(an) * (side === 'red' ? -1 : 1) > 0) continue; put(cyl(0.07, 0.09, 0.8, M.wood, 6), cx + Math.sin(an) * r, Y(cx, cz) + 0.4, cz + Math.cos(an) * r); }
     if (S.symbols || o.flag !== false) { const fx = cx + (o.dx || 0) + 1.2, fz = cz + (o.dz || 0), y = Y(fx, fz); put(cyl(0.035, 0.035, 2.6, M.wood, 6), fx, y + 1.3, fz);
       const f = put(new THREE.Mesh(new THREE.PlaneGeometry(S.symbols ? 2.5 : 1.0, S.symbols ? 1.41 : 0.6), S.symbols ? new THREE.MeshBasicMaterial({ map: symTex(ni ? 'inf' : 'cav', side, ni + nc), transparent: true, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ color: S.unit(side).color, side: THREE.DoubleSide })), fx + (S.symbols ? 0.3 : 0.5), y + (S.symbols ? 3.1 : 2.3), fz); f.userData.bill = !!S.symbols; }
   }
@@ -232,7 +241,7 @@ function build(idx) {
     c.fillStyle = night ? '#fff' : '#000'; for (let d = 0; d < (n >= 4 ? 3 : n >= 2 ? 2 : 1); d++) c.fillRect(58 + d * 14 - (n >= 4 ? 8 : n >= 2 ? 1 : -6), 6, 7, 22);
     c.font = '800 70px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = night ? '#000' : '#fff'; c.strokeText(String(n), 152, 80); c.fillText(String(n), 152, 80); return new THREE.CanvasTexture(cv); }
   function label(node, text, dx = 2.6, dz = -1.5) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = S.labelBg || 'rgba(255,248,230,.92)'; c.strokeStyle = S.labelInk || '#4a3414'; c.lineWidth = 3; c.fillRect(2, 8, 252, 48); c.strokeRect(2, 8, 252, 48); c.fillStyle = S.labelInk || '#4a3414'; c.font = '700 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 128, 33);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(5.0, 1.25, 1); const [x, z] = ND[node]; sp.position.set(x + dx, Y(x + dx, z + dz) + 1.0, z + dz); scene.add(sp); }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(5.0 * LS, 1.25 * LS, 1); const [x, z] = ND[node]; sp.position.set(x + dx, Y(x + dx, z + dz) + 1.0, z + dz); scene.add(sp); }
   function camp(side) {
     const [cx, cz] = ND[side === 'red' ? 'rC' : 'bC'], w = 3.3, d = 2.3, y = Y(cx, cz), pm = S.key === 'paper' ? mat({ type: 'lambert', color: 0xfaf4e6 }) : M.wood;
     for (let i = 0; i <= 26; i++) for (const s of [-1, 1]) { const x = cx - w + i * (2 * w / 26); if (!(Math.abs(x - cx) < 0.5 && s === (side === 'red' ? -1 : 1))) put(cyl(0.08, 0.1, 1.15, pm, 6), x, y + 0.55, cz + s * d); }
@@ -245,11 +254,11 @@ function build(idx) {
   function cart(x, z, rot) { const G = new THREE.Group(); put(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.6), M.wood), 0, 0.42, 0, G); for (const s of [-1, 1]) { const w = put(cyl(0.3, 0.3, 0.07, M.trim, 14), 0, 0.3, s * 0.36, G); w.rotation.x = Math.PI / 2; } for (const dx of [-0.25, 0.25]) put(new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), M.sack), dx, 0.72, 0, G); put(cyl(0.03, 0.03, 0.9, M.wood, 5), 0.85, 0.42, 0, G).rotation.z = Math.PI / 2;
     G.position.set(x, Y(x, z), z); G.rotation.y = rot; G.scale.setScalar(1.3); scene.add(G); }
   function trees() { const tm = S.tree.map(c => mat({ ...S.terrain, type: S.terrain.type === 'phong' ? 'phong' : S.unit('red').type, shininess: 40, specular: 0x554422, color: c, flat: S.flat })); let n = 0;
-    for (let k = 0; k < 4200 && n < 330; k++) { const x = (rnd() - 0.5) * (WX - 2), z = (rnd() - 0.5) * (WZ - 2), h = H(x, z); if (h < 0.9 || h > 5.2) continue; let near = 9; for (const q in ND) near = Math.min(near, Math.hypot(x - ND[q][0], z - ND[q][1])); if (near < 3.5) continue; let off = 9; for (const [a, b] of [...ROADS, ...TRAILS]) { const [x1, z1] = ND[a], [x2, z2] = ND[b], t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / ((x2 - x1) ** 2 + (z2 - z1) ** 2))); off = Math.min(off, Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t)); } if (off < 1.3) continue; const s = 0.55 + rnd() * 0.5, y = S.quant ? Math.round(h / S.quant) * S.quant : h;
+    for (let k = 0; k < 4200 && n < (GAME ? 210 : 330); k++) { const x = (rnd() - 0.5) * (WX - 2), z = (rnd() - 0.5) * (WZ - 2), h = H(x, z); if (h < 0.9 || h > 5.2) continue; let near = 9; for (const q in ND) near = Math.min(near, Math.hypot(x - ND[q][0], z - ND[q][1])); if (near < 3.5) continue; let off = 9; for (const [a, b] of [...ROADS, ...TRAILS]) { const [x1, z1] = ND[a], [x2, z2] = ND[b], t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / ((x2 - x1) ** 2 + (z2 - z1) ** 2))); off = Math.min(off, Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t)); } if (off < 1.3) continue; const s = 0.55 + rnd() * 0.5, y = S.quant ? Math.round(h / S.quant) * S.quant : h;
       put(new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 1.25 * s, S.flat ? 5 : 8), tm[n % tm.length]), x, y + 0.75 * s, z); n++; } }
   if (q.get('figs')) { soldier('red', -3.0, 13.4, 0.55); rider('red', -0.9, 13.4, -0.5); soldier('blue', 1.9, 13.4, 0.55); rider('blue', 4.0, 13.4, -0.5); }
   else {
-  camp('red'); camp('blue'); if (HIDE !== 'r') depot('rD'); if (HIDE !== 'b') depot('bD'); trees();
+  camp('red'); camp('blue'); if (!GAME) { if (HIDE !== 'r') depot('rD'); if (HIDE !== 'b') depot('bD'); } trees();
   // 一個對局瞬間：紅軍騎兵走北路到西北山口、兩個步卒守在自己的糧道（已築壘）；藍軍一支部隊走南路、兩個步卒守糧道
   const NAMES = { rC: ['紅軍本陣', -0.4, 4.0], bC: ['藍軍本陣', 0.4, 4.0], rR2: ['南谷口', -3.2, 0.4], rR1: ['南山道', -3.2, 0.4], bR2: ['東北谷口', 3.6, 0.2], bR1: ['東北山道', -3.6, -0.6], gp: ['前哨高地', 0, 2.2], dv: ['河谷', 0, -2.2], bq: ['藍軍陣前', -0.6, -2.2],
     lw: ['西北坡', 0.2, 2.2], nh: ['西北山口', 0.6, -2.2], nw: ['北嶺西段', 0, -2.2], ne: ['北嶺東段', 0, -2.2], rw: ['南坡', 0, 2.2], ds: ['河谷南岸', 0, 2.2], bs: ['陣前南坡', 0.4, 2.8], em: ['東山道', 0, 2.2], er: ['東嶺', 0.6, 2.2] };
@@ -259,6 +268,7 @@ function build(idx) {
     for (let i = 1; i < pts.length; i++) { const [x1, z1] = pts[i - 1], [x2, z2] = pts[i], n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 0.28); for (let j = 0; j < n; j++) { const x = x1 + (x2 - x1) * j / n, z = z1 + (z2 - z1) * j / n; put(cyl(0.08, 0.1, 1.05, wm, 6), x, Y(x, z) + 0.5, z); } } }
   function badge(side, node, ni, nc) { const cv = document.createElement('canvas'); cv.width = 220; cv.height = 76; const c = cv.getContext('2d'), t = [ni ? '步 ' + ni : '', nc ? '騎 ' + nc : ''].filter(Boolean).join('　'); c.fillStyle = side === 'red' ? '#b3261e' : '#1f4e9c'; c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.roundRect ? c.roundRect(4, 6, 212, 64, 32) : c.rect(4, 6, 212, 64); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '800 38px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 110, 40);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(3.6, 1.25, 1); sp.renderOrder = 20; const [x, z] = ND[node]; sp.position.set(x, Y(x, z) + (node.endsWith('C') ? 5.4 : 3.9), z); scene.add(sp); }
+  if (!GAME) {
   const SQ = DEMO;
   const GRP = {};
   for (const [side, node, ni, nc, o] of SQ) { const n0 = scene.children.length; squad(side, node, ni, nc, o); badge(side, node, ni, nc); const objs = scene.children.slice(n0), [cx, cz] = ND[node];
@@ -285,41 +295,113 @@ function build(idx) {
   if (!ANIM) { if (POV !== 'blue') { orderArrow('red', ['nh', 'nw', 'ne'], '騎兵 2'); orderArrow('red', ['rC', 'gp'], '步卒 2'); } if (POV !== 'red') orderArrow('blue', ['bs', 'ds'], '步卒 1　騎兵 2'); }
   for (const [a, b] of ROADS) { if (HIDE && a[0] === HIDE) continue; const [x1, z1] = ND[a], [x2, z2] = ND[b]; cart((x1 + x2) / 2 + 0.2, (z1 + z2) / 2 + 0.2, Math.atan2(-(z2 - z1), x2 - x1)); }
   }
+  if (GAME) {   // 遊戲模式：靜態的地形、樹、本陣已經建好；部隊、糧倉、箭頭等依遊戲頁傳來的局面重畫
+    try { localStorage.setItem('ld3dstyle', idx); } catch (e) {}
+    CUR = idx; document.getElementById('gsty').textContent = '換畫風（' + S.name.replace(/^.*・/, '').replace(/（.*$/, '') + '）';
+    let dyn = [], rkKey = '?', skip = false, nxt = false, busy = false, pend = null;
+    const pillSprite = (text, bg, sub, alpha = 1) => { const cv = document.createElement('canvas'), w = Math.max(150, [...(text.length > (sub || '').length ? text : sub)].length * 40 + 50); cv.width = w; cv.height = sub ? 118 : 76; const c = cv.getContext('2d'); c.fillStyle = bg; c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.roundRect ? c.roundRect(4, 6, w - 8, cv.height - 12, 30) : c.rect(4, 6, w - 8, cv.height - 12); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 38px sans-serif'; c.fillText(text, w / 2, 40); if (sub) { c.font = '800 34px sans-serif'; c.fillStyle = '#ffe9a8'; c.fillText(sub, w / 2, 86); }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false, opacity: alpha, transparent: true })); sp.scale.set(w / 61 * Math.min(LS, 1.35), cv.height / 61 * Math.min(LS, 1.35), 1); sp.renderOrder = 20; return sp; };
+    const badge2 = (side, node, ni, nc, tag = '', alpha = 1, up = 0) => { const sp = pillSprite([ni ? '步 ' + ni : '', nc ? '騎 ' + nc : ''].filter(Boolean).join('　'), side === 'red' ? '#b3261e' : '#1f4e9c', tag, alpha), [x, z] = ND[node]; sp.position.set(x, Y(x, z) + (node.endsWith('C') ? 5.6 : 4.1) + up, z); scene.add(sp); return sp; };
+    const note = (node, text, bg, hgt = 6.4) => { const sp = pillSprite(text, bg), [x, z] = ND[node]; sp.position.set(x, Y(x, z) + hgt, z); sp.renderOrder = 30; scene.add(sp); return sp; };
+    const ring = (node, col, sc, dash) => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.strokeStyle = '#3a2a00'; c.lineWidth = 16; if (dash) c.setLineDash([16, 12]); c.beginPath(); c.arc(64, 64, 50, 0, 7); c.stroke(); c.strokeStyle = col; c.lineWidth = 10; c.beginPath(); c.arc(64, 64, 50, 0, 7); c.stroke();
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(sc, sc, 1); sp.renderOrder = 12; const [x, z] = ND[node]; sp.position.set(x, Y(x, z) + 1.4, z); scene.add(sp); };
+    const isRoad = n => /R[12]$/.test(n), place = (objs, x, z) => { for (const ob of objs) { const px = x + ob.userData.off[0], pz = z + ob.userData.off[1]; ob.position.set(px, Y(px, pz) + ob.userData.hgt, pz); } };
+    const scrap = o => { scene.remove(o); o.traverse(c => { if (c.geometry) c.geometry.dispose(); const m = c.material; if (m && m.map && (c.isSprite || m.isMeshBasicMaterial)) m.map.dispose(); if (m && c.isSprite) m.dispose(); }); };
+    const apply = st => { LAST = st; for (const o of dyn) scrap(o); const n0 = scene.children.length;
+      MYSIDE = st.pov || ''; FOGON = !!st.see; fogMesh.visible = FOGON;
+      const rk = st.known ? [...st.known].sort().join() : 'all'; if (rk !== rkKey) { rkKey = rk; RK = st.known ? new Set(st.known) : null; if (tm.map) tm.map.dispose(); tm.map = terrainTexture(S); tm.needsUpdate = true; }
+      if (!RK || RK.has('rR1')) depot('rD'); if (!RK || RK.has('bR1')) depot('bD');
+      for (const [a, b] of ROADS) { if (hidRoad(a, b)) continue; const sd = a[0] === 'r' ? 'red' : 'blue', at = st.cut && st.cut[sd], seg = a.endsWith('D') || b.endsWith('D') ? 0 : a.endsWith('C') || b.endsWith('C') ? 2 : 1; if (at && seg >= (at.endsWith('R1') ? 1 : 2)) continue; const [x1, z1] = ND[a], [x2, z2] = ND[b]; cart((x1 + x2) / 2 + 0.2, (z1 + z2) / 2 + 0.2, Math.atan2(-(z2 - z1), x2 - x1)); }
+      const out = { red: {}, blue: {} }; for (const od of st.orders || []) { const t = (out[od.side][od.from] = out[od.side][od.from] || { inf: 0, cav: 0 }); t.inf += od.inf; t.cav += od.cav; }
+      for (const side of ['red', 'blue']) for (const node in (st.units[side] || {})) { const u = st.units[side][node], m = out[side][node] || { inf: 0, cav: 0 }, ni = Math.max(0, u.inf - m.inf), nc = Math.max(0, u.cav - m.cav); if (ni + nc <= 0 || !ND[node]) continue;
+        squad(side, node, ni, nc, { dug: !!u.dug && isRoad(node), flag: node.endsWith('C') }); badge2(side, node, ni, nc, u.iso ? '被孤立' : isRoad(node) ? (u.dug ? '有壘' : '築壘中') : ''); }
+      for (const side of ['red', 'blue']) { const at = st.cut && st.cut[side]; if (at && !st.quiet && (!RK || RK.has(at))) note(at, '糧道被截', '#a01414', 7.4); }
+      if (st.sel) ring(st.sel, '#ffd54a', 7.2); for (const n of st.targets || []) ring(n, '#ffe98a', 5.2, true);
+      for (const od of st.orders || []) { orderArrow(od.side, [od.from, ...od.path], [od.inf ? '步卒 ' + od.inf : '', od.cav ? '騎兵 ' + od.cav : ''].filter(Boolean).join('　')); badge2(od.side, od.path[od.path.length - 1], od.inf, od.cav, '', 0.6, 1.7); }
+      dyn = scene.children.slice(n0);
+      LIT.length = 0; if (st.see) { for (const n of st.see) if (ND[n]) LIT.push([ND[n][0], ND[n][1], 1]); if (st.pov) { const d = ND[st.pov === 'red' ? 'rD' : 'bD']; LIT.push([d[0], d[1], 1]); } }
+      fogDraw(); dimAll(); frame(); };
+    const capEl = document.getElementById('cap'); capEl.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; if (b.dataset.c === 'skip') skip = true; else nxt = true; };
+    const sleep = ms => new Promise(r => { const t0 = performance.now(), f = () => { if (skip || nxt || performance.now() - t0 >= ms) { nxt = false; r(); } else setTimeout(f, 60); }; f(); });
+    const calm = st => ({ ...st, orders: [], sel: null, targets: [], quiet: true }), TEAM = { red: '#b3261e', blue: '#1f4e9c' };
+    const play = async m => { busy = true; skip = false; nxt = false; apply(calm(m.before)); let aft = false;
+      for (let i = 0; i < m.steps.length && !skip; i++) { const st = m.steps[i], mv = st.items.filter(x => x.k === 'move'), tmp = [];
+        nxt = false; if (parent !== window) parent.postMessage({ ld: 1, t: 'step', i, n: m.steps.length, text: String(st.t) }, '*'); else capEl.innerHTML = `<b>${m.label}（${i + 1}／${m.steps.length}）</b>${String(st.t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}<div class="capb"><button data-c="next">下一步 ▶</button><button data-c="skip">略過</button></div>`;
+        if (mv.length) { const b2 = JSON.parse(JSON.stringify(calm(m.before))); for (const x of mv) { const u = b2.units[x.side] && b2.units[x.side][x.pts[0]]; if (u) { u.inf = Math.max(0, u.inf - x.inf); u.cav = Math.max(0, u.cav - x.cav); } }
+          apply(b2); const base = LIT.map(l => l.slice());
+          const G = mv.filter(x => x.pts.every(n => ND[n])).map(x => { const n0 = scene.children.length; squad(x.side, x.pts[0], x.inf, x.cav, { flag: false }); badge2(x.side, x.pts[0], x.inf, x.cav); const objs = scene.children.slice(n0), [cx, cz] = ND[x.pts[0]]; for (const ob of objs) { ob.userData.off = [ob.position.x - cx, ob.position.z - cz]; ob.userData.hgt = ob.position.y - Y(ob.position.x, ob.position.z); } dyn.push(...objs); return { x, objs }; });
+          const two = mv.some(x => x.pts.length > 2), T = two ? 2600 : 1500, t0 = performance.now(); let lastDim = 0;
+          await new Promise(res => { const tick = now => { const k = skip ? 1 : Math.max(0, Math.min(1, (now - t0) / T)); LIT.length = 0; base.forEach(l => LIT.push(l));
+            for (const { x, objs } of G) { const n = x.pts.length - 1, f = Math.min(n - 1e-6, k * (two ? 2 : 1)), j = Math.min(n - 1, Math.floor(f)), t = Math.min(1, f - j), a = ND[x.pts[j]], b = ND[x.pts[j + 1]], e = t * t * (3 - 2 * t), px = a[0] + (b[0] - a[0]) * e, pz = a[1] + (b[1] - a[1]) * e; place(objs, px, pz); if (FOGON && x.side === MYSIDE) LIT.push([px, pz, 1]); }
+            fogDraw(); if (now - lastDim > 160 || k >= 1) { dimAll(); lastDim = now; } frame(); if (k < 1) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); });
+          if (!skip) await sleep(450); apply(calm(m.after)); aft = true; }
+        else if (!aft) { apply(calm(m.after)); aft = true; }
+        for (const x of st.items) { const loss = x.loss ? [x.loss.red ? `紅軍 −${x.loss.red}` : '', x.loss.blue ? `藍軍 −${x.loss.blue}` : ''].filter(Boolean).join('　') : '';
+          if (x.k === 'battle' && ND[x.node]) tmp.push(note(x.node, (x.v || '交戰') + (loss ? `（${loss}）` : ''), x.win ? TEAM[x.win] : '#52606d', 7.6));
+          else if (x.k === 'clash' && ND[x.a]) tmp.push(note(x.a, (x.v || '遭遇戰') + (loss ? `（${loss}）` : ''), x.win ? TEAM[x.win] : '#52606d', 7.6));
+          else if (x.k === 'retreat' && ND[x.to]) tmp.push(note(x.to, '敗兵退到這裡', '#52606d'));
+          else if (x.k === 'rout' && ND[x.node]) tmp.push(note(x.node, '潰散', '#52606d'));
+          else if (x.k === 'iso' && ND[x.node]) tmp.push(note(x.node, `被孤立第 ${x.t} 回合`, '#52606d'));
+          else if (x.k === 'supply') { const camp = x.side === 'red' ? 'rC' : 'bC'; if (x.open) tmp.push(note(camp, '糧車進本陣', '#1d7a46', 8.2)); else if (ND[x.at]) tmp.push(note(x.at, x.starve ? `斷糧第 ${x.starve} 回合` : `糧車被攔下，存糧剩 ${x.stock}`, '#a01414', 8.6)); } }
+        frame(); if (!skip) await sleep(1400 + Math.min(2800, String(st.t).length * 36)); for (const o of tmp) scrap(o); }
+      capEl.innerHTML = ''; busy = false; apply(pend || m.after); pend = null; parent.postMessage({ ld: 1, t: 'played' }, '*'); };
+    API = { state: st => { if (busy) pend = st; else apply(st); }, play, skip: () => { skip = true; }, next: () => { nxt = true; } };
+    if (LAST) apply(LAST);
+  }
+
+  }
   if (POV) dimAll();
   drawOverlay(); frame();
-  document.getElementById('cap').innerHTML = `<b>${S.name}${POV ? (POV === 'red' ? '：紅軍同學看到的畫面' : '：藍軍同學看到的畫面') : ''}</b>${POV ? '只看得到自己的部隊和相鄰一格；其餘地方變暗，只剩地形；敵軍、敵方的糧道與糧倉都不顯示。' : S.note}`;
+  if (!GAME) document.getElementById('cap').innerHTML = `<b>${S.name}${POV ? (POV === 'red' ? '：紅軍同學看到的畫面' : '：藍軍同學看到的畫面') : ''}</b>${POV ? '只看得到自己的部隊和相鄰一格；其餘地方變暗，只剩地形；敵軍、敵方的糧道與糧倉都不顯示。' : S.note}`;
   [...document.querySelectorAll('#bar button')].forEach(b => b.classList.toggle('on', +b.dataset.i === idx));
 }
 function drawOverlay() {
-  const w = ov.width = innerWidth, h = ov.height = innerHeight, c = ov.getContext('2d'); c.clearRect(0, 0, w, h);
+  const w = ov.width = innerWidth, h = ov.height = VH(), c = ov.getContext('2d'); c.clearRect(0, 0, w, h);
   if (S.sky) { const g = c.createLinearGradient(0, 0, 0, h * 0.5); g.addColorStop(0, 'rgba(255,214,150,.35)'); g.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
   const v = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(${S.key === 'paper' ? '120,100,70' : '0,0,0'},${S.vignette})`); c.fillStyle = v; c.fillRect(0, 0, w, h);
   const n = Math.floor(w * h * S.grain / 6); for (let i = 0; i < n; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.10)'; c.fillRect(rnd() * w, rnd() * h, 1.3, 1.3); }
 }
 function frame() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 40 : 30; camera.updateProjectionMatrix();
-  const d = cam.dist * (w < h ? 1 : 0.78); camera.position.set(cam.tx + d * Math.sin(cam.pol) * Math.sin(cam.az), (cam.ty || 0) + d * Math.cos(cam.pol), cam.tz + d * Math.sin(cam.pol) * Math.cos(cam.az)); camera.lookAt(cam.tx, cam.ty || 0, cam.tz);
+  const w = innerWidth, h = VH(); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = !GAME && w < h ? 40 : 30; camera.updateProjectionMatrix();
+  const d = GAME ? cam.dist * 0.78 * Math.max(1, 1.37 / (w / h)) : cam.dist * (w < h ? 1 : 0.78); camera.position.set(cam.tx + d * Math.sin(cam.pol) * Math.sin(cam.az), (cam.ty || 0) + d * Math.cos(cam.pol), cam.tz + d * Math.sin(cam.pol) * Math.cos(cam.az)); camera.lookAt(cam.tx, cam.ty || 0, cam.tz);
   scene.traverse(o => { if (o.userData.bill) o.quaternion.copy(camera.quaternion); });
   renderer.render(scene, camera);
 }
 // 操作：拖動轉視角、滾輪或雙指縮放
-let drag = null, pinch = 0; const pts = new Map();
+let drag = null, pinch = 0, mid = null; const pts = new Map();
+const pan = (dx, dy) => { const k = cam.dist / innerWidth * 0.62, c = Math.cos(cam.az), s = Math.sin(cam.az), ky = k / Math.max(0.35, Math.cos(cam.pol)); cam.tx = Math.max(-24, Math.min(24, cam.tx - dx * k * c - dy * ky * s)); cam.tz = Math.max(-24, Math.min(24, cam.tz + dx * k * s - dy * ky * c)); };
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) cam.dist = Math.max(26, Math.min(135, cam.dist * pinch / d)); pinch = d; }
+  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) cam.dist = Math.max(26, Math.min(135, cam.dist * pinch / d)); pinch = d; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (mid) pan(mx - mid[0], my - mid[1]); mid = [mx, my]; }
+  else if (drag && (e.shiftKey || e.buttons === 2)) { pan(e.clientX - drag[0], e.clientY - drag[1]); drag = [e.clientX, e.clientY]; }
   else if (drag) { cam.az -= (e.clientX - drag[0]) * 0.006; cam.pol = Math.max(0.2, Math.min(1.35, cam.pol - (e.clientY - drag[1]) * 0.005)); drag = [e.clientX, e.clientY]; } frame(); });
-const up = e => { pts.delete(e.pointerId); pinch = 0; drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+const up = e => { pts.delete(e.pointerId); pinch = 0; mid = null; drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(26, Math.min(135, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); frame(); }, { passive: false });
+// 遊戲模式：輕點地圖上的點位（不是拖動），把點位名稱傳回遊戲頁
+let tapS = null; canvas.addEventListener('pointerdown', e => { tapS = [e.clientX, e.clientY, performance.now()]; });
+canvas.addEventListener('pointerup', e => { if (!GAME || !tapS || Math.hypot(e.clientX - tapS[0], e.clientY - tapS[1]) > 8 || performance.now() - tapS[2] > 500) return; const v = new THREE.Vector3(); let best = null, bd = 52;
+  for (const n in ND) { if (n.endsWith('D')) continue; v.set(ND[n][0], Math.max(H(ND[n][0], ND[n][1]), 0) + 0.6, ND[n][1]).project(camera); const d = Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * VH() - e.clientY); if (d < bd) { bd = d; best = n; } }
+  if (best) parent.postMessage({ ld: 1, t: 'tap', node: best }, '*'); });
+addEventListener('message', e => { const m = e.data; if (!GAME || !m || !m.ld || !API) return; if (m.t === 'state') API.state(m.st); else if (m.t === 'play') API.play(m); else if (m.t === 'skip') API.skip(); else if (m.t === 'next') API.next(); });
+if (GAME) addEventListener('error', () => parent.postMessage({ ld: 1, t: 'fail' }, '*'));
+if (GAME) canvas.addEventListener('webglcontextlost', () => parent.postMessage({ ld: 1, t: 'lost' }, '*'));   // 手機切到別的程式再回來，繪圖環境有時會被系統收走：通知遊戲頁改用平面地圖
 addEventListener('resize', () => { drawOverlay(); frame(); });
 const SHOW = q.get('all') ? STYLES.map((_, i) => i) : [2, 4, 5];
 document.getElementById('bar').innerHTML = SHOW.map(i => `<button data-i="${i}">${STYLES[i].name}</button>`).join('');
 document.getElementById('bar').onclick = e => { const b = e.target.closest('button'); if (b) build(+b.dataset.i); };
 if (q.get('shot')) document.body.classList.add('shot');
+if (GAME) cam = innerWidth < 640 ? { az: 0.1, pol: 0.56, dist: 92, tx: 0.4, tz: 1.2 } : { az: 0.2, pol: 0.66, dist: 92, tx: 0.6, tz: 2.2 };
+const CAM0 = { ...cam }; let CUR = 0;
+document.getElementById('gsty').onclick = () => { build(SHOW[(SHOW.indexOf(CUR) + 1) % SHOW.length]); };
+document.getElementById('gcam').onclick = () => { cam = { ...CAM0 }; frame(); };
+if (!matchMedia('(pointer: coarse)').matches) document.querySelector('#gbar span').textContent = '左鍵拖動：轉視角　滾輪：縮放　右鍵拖動：平移';
 if (q.get('view') === 'near') cam = { az: 0.5, pol: 0.82, dist: 40, tx: 3, tz: 6.5 };
 if (q.get('figs')) cam = { az: 0.05, pol: 1.32, dist: 11.5, tx: 0.6, ty: 1.35, tz: 13.4 };
 for (const k of ['az', 'pol', 'dist', 'tx', 'tz']) if (q.get(k)) cam[k] = +q.get(k);
-build(q.get('s') ? Math.max(0, Math.min(STYLES.length - 1, +q.get('s') - 1)) : 4);
+build(q.get('s') ? Math.max(0, Math.min(STYLES.length - 1, +q.get('s') - 1)) : GAME ? (() => { try { const v = localStorage.getItem('ld3dstyle'); return v == null ? 2 : +v; } catch (e) { return 2; } })() : 4);
 window.READY = true;
+if (GAME) { document.body.classList.add('game'); parent.postMessage({ ld: 1, t: 'ready' }, '*'); }
 </script>
 </body>
 </html>

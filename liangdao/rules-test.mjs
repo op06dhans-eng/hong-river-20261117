@@ -1,4 +1,4 @@
-import * as R from './rules.js';
+import * as R from './web/rules.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('✗', m); } };
 const mv = (from, path, inf, cav = 0) => ({ from, path: [].concat(path), inf, cav });
 const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
