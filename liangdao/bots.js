@@ -1,9 +1,9 @@
 // 電腦對手：只用自己這一方看得到的資訊（和真人玩家一樣）下令
-import * as R from './rules.js?v=10';
+import * as R from './rules.js?v=11';
 const cnt = u => (u ? u.inf + u.cav : 0);
 function path(a, b) { if (a === b) return []; const prev = { [a]: null }, q = [a]; while (q.length) { const x = q.shift(); for (const y of R.ADJ[x]) if (!(y in prev)) { prev[y] = x; if (y === b) { const p = [y]; let k = x; while (k !== a) { p.unshift(k); k = prev[k]; } return p; } q.push(y); } } return []; }
 // 奇兵路線（終點是敵方糧道）：near＝截遠段，deep＝截近段（只派騎兵）
-const ROUTES = { red: { near: ['lw', 'nw', 'ne', 'bR1'], deep: ['lw', 'nw', 'ne', 'bR2'] }, blue: { near: ['bq', 'ds', 'rw', 'rR1'], deep: ['bq', 'ds', 'rw', 'rR2'] } };
+const ROUTES = { red: { near: ['lw', 'nh', 'nw', 'ne', 'bR1'], deep: ['lw', 'nh', 'nw', 'ne', 'bR2'] }, blue: { near: ['bq', 'bs', 'ds', 'rw', 'rR1'], deep: ['bq', 'bs', 'ds', 'rw', 'rR2'] } };
 const FRONT = { red: ['gp', 'dv', 'bq'], blue: ['bq', 'dv', 'gp'] };
 export const PLANS = {
   '輕騎奔襲（騎兵繞到敵後截糧道遠段，步卒守本陣護糧）': { flank: 'near', cav: 'raid', inf: 0, guard1: 2, keep: 4, assault: 'hungry' },
@@ -41,12 +41,12 @@ export function makeBot(p) {
     }
     // 三、奇兵：沿路線前進，到了就駐守
     const start = (p.delay || 1);
-    if (v.turn === start && left[C]) { if (p.cav === 'raid') send(C, path(C, target).slice(0, 2), 0, left[C].cav); if (p.inf && p.flank === 'near') send(C, [route[0]], Math.min(p.inf, Math.max(0, left[C].inf - p.keep)), 0); }
+    if (v.turn === start && left[C]) { if (p.cav === 'raid') send(C, route.slice(0, 2), 0, left[C].cav); if (p.inf && p.flank === 'near') send(C, [route[0]], Math.min(p.inf, Math.max(0, left[C].inf - p.keep)), 0); }
     const go = p.assault === 'always' || (p.assault === 'hungry' && m.cutT >= 3), raiding = p.cav === 'raid' || p.inf > 0;
     for (let i = route.length - 2; raiding && i >= 0; i--) { const n = route[i], L = left[n]; if (!L || !(L.inf + L.cav) || n === R1 || n === R2 || (go && front.includes(n))) continue; const nx = route[i + 1], f = foe(nx);
       const mine = (L.inf + L.cav) * multAt(n) * (R.isFord(n) ? cfg.ford : 1);
       if (f != null && f >= mine) continue;                         // 前面有打不過的敵軍，先停
-      if (L.cav) send(n, path(n, target).slice(0, 2), 0, L.cav); if (L.inf) send(n, [nx], L.inf, 0); }
+      if (L.cav) send(n, route.slice(i + 1, i + 3), 0, L.cav); if (L.inf) send(n, [nx], L.inf, 0); }
     // 騎兵若還在自己糧道上（繞遠路的第一步），繼續往目標走
     if (p.cav === 'raid' && v.turn > start && !v.cut) for (const n of [R2]) { const L = left[n]; if (L && L.cav && route.includes(R.ADJ[n].find(x => route.includes(x)))) send(n, path(n, target).slice(0, 2), 0, L.cav); }
     // 四、正面：對方斷糧（或一開始就要強攻）時穿過河谷打本陣

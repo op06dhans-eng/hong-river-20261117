@@ -1,5 +1,5 @@
 // 棋盤地圖：左西右東、上北下南，雙方看到的方向相同。部隊是棋子，站在點位上。
-import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=10';
+import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=11';
 const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -30,7 +30,7 @@ export function boardSvg(o) {
   let s = `<svg class="field" viewBox="0 0 ${W} ${H}" data-bottom="${B}" role="img" aria-label="戰場地圖">
   <defs><marker id="ah-red" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="${C.red}"/></marker><marker id="ah-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="${C.blue}"/></marker></defs>
   <rect width="${W}" height="${H}" fill="#dfe5bf"/>
-  ${hill(104, 78)}${hill(204, 40, .9)}${hill(312, 30, .8)}${hill(200, 118, .8)}${hill(104, 190, .7)}${hill(24, 196, .7)}
+  ${hill(122, 134, .8)}${hill(204, 40, .9)}${hill(312, 30, .8)}${hill(200, 118, .8)}${hill(104, 190, .7)}${hill(24, 196, .7)}
   ${hill(150, 290, .75)}${hill(236, 372, .9)}${hill(312, 388, .8)}${hill(404, 300, .8)}${hill(432, 130, .7)}${hill(30, 372, .7)}
   <path d="M228 0 C 212 60, 246 120, 226 206 S 246 300, 240 440" fill="none" stroke="#5d93b8" stroke-width="16" stroke-linecap="round"/><path d="M228 0 C 212 60, 246 120, 226 206 S 246 300, 240 440" fill="none" stroke="#86b6d6" stroke-width="13" stroke-linecap="round"/>
   <g class="lab" opacity=".8"><path d="M22 20 L22 44 M22 20 L16 30 M22 20 L28 30" stroke="#3d3418" stroke-width="2" fill="none"/><text x="22" y="58" font-size="12" text-anchor="middle" fill="#3d3418" font-weight="700">北</text></g>`;

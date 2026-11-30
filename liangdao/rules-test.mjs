@@ -2,11 +2,12 @@ import * as R from './rules.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('✗', m); } };
 const mv = (from, path, inf, cav = 0) => ({ from, path: [].concat(path), inf, cav });
 const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
-// 1 騎兵兩回合走北路繞到敵後，敵糧道被截
-{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); ok(g.u.red.nw?.cav === 2, '1 騎兵一回合走兩格'); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]);
+const north = (g, b1 = [], b2 = []) => { g = step(g, [mv('rC', ['lw', 'nh'], 0, 2)], b1); return step(g, [mv('nh', ['nw', 'ne'], 0, 2)], b2); };   // 紅軍騎兵兩回合走北路到北嶺東段
+// 1 騎兵三回合走北路繞到敵後，敵糧道被截
+{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nh'], 0, 2)]); ok(g.u.red.nh?.cav === 2, '1 騎兵一回合走兩格'); g = step(g, [mv('nh', ['nw', 'ne'], 0, 2)]); g = step(g, [mv('ne', 'bR1', 0, 2)]);
   ok(g.u.red.bR1?.cav === 2 && g.cut.blue === 'bR1' && g.stock.blue === 1 && g.firstCut.side === 'red', '1 截斷'); g = step(g); ok(g.stock.blue === 0, '1 存糧吃完'); g = step(g); g = step(g); ok(g.starve.blue === 2 && g.status === 'playing', '1 斷糧兩回合'); g = step(g); ok(g.status === 'red_win' && g.how === 'starve', '1 斷糧潰散'); }
 // 2 步卒不能一回合走兩格
-{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 3, 0)]); ok(g.u.red.lw?.inf === 3 && !g.u.red.nw, '2 步卒只走一格'); }
+{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nh'], 3, 0)]); ok(g.u.red.lw?.inf === 3 && !g.u.red.nh, '2 步卒只走一格'); }
 // 3 強攻本陣：8 步卒打 8 步卒 2 騎兵（有壘 ×2＝20），攻不下、折損一半、退回
 { let g = R.newGame(); for (const [a, b] of [['rC', 'gp'], ['gp', 'dv'], ['dv', 'bq']]) g = step(g, [mv(a, b, 8, 0)]); g = step(g, [mv('bq', 'bC', 8, 0)]); ok(g.u.red.bq?.inf === 4 && g.u.blue.bC.inf === 8 && g.lost.red === 4 && g.status === 'playing', '3 強攻失利'); }
 // 4 剛到的部隊沒有壘；留滿一回合才有
@@ -21,31 +22,32 @@ const step = (g, r = [], b = []) => R.resolveTurn(g, { red: r, blue: b });
 { let g = R.newGame(); for (const [a, b] of [['rC', 'gp'], ['gp', 'dv']]) g = step(g, [mv(a, b, 8, 0)]); g = step(g, [mv('dv', 'bq', 8, 0)], [mv('bC', 'bR2', 8, 2)]); g = step(g, [mv('bq', 'bC', 8, 0)]); ok(g.status === 'red_win' && g.how === 'camp', '7 奪營'); }
 // 8 視野：步卒看一格、騎兵看兩格；看不到的敵軍不在畫面資料裡
 { let g = R.newGame(); g = step(g, [mv('rC', 'gp', 2, 0)], [mv('bC', 'bq', 0, 2)]); let v = R.viewFor(g, 'red'); ok(!v.enemy.bq && !v.enemy.bC, '8 隔兩格看不到'); v = R.viewFor(g, 'blue'); ok(!v.enemy.gp && !v.enemy.rC, '8 騎兵也只看一格'); g = step(g, [], [mv('bC', 'bq', 1, 0), mv('bq', 'dv', 0, 2)]); ok(R.viewFor(g, 'red').enemy.dv && R.viewFor(g, 'blue').enemy.gp && !R.viewFor(g, 'red').enemy.bq, '8 相鄰才互相看得到'); }
-// 9 事先派兵守在糧道近段，敵騎一到遠段就反擊：打得通，存糧回升；敗兵退到最近的空點
-{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)], [mv('bC', 'bR2', 4, 0)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(g.cut.blue === 'bR1' && g.stock.blue === 1, '9 被截'); g = step(g, [], [mv('bR2', 'bR1', 4, 0)]);
+// 9 事先派兵守在糧道近本陣的一格，敵騎一到另一格就反擊：打得通，存糧回升；敗兵退到最近的空點
+{ let g = north(R.newGame(), [mv('bC', 'bR2', 4, 0)]); g = step(g, [mv('ne', 'bR1', 0, 2)]); ok(g.cut.blue === 'bR1' && g.stock.blue === 1, '9 被截'); g = step(g, [], [mv('bR2', 'bR1', 4, 0)]);
   ok(!g.u.red.bR1 && g.u.red.ne?.cav === 1 && g.u.blue.bR1?.inf === 3 && g.cut.blue === null, '9 打通糧道'); ok(g.stock.blue === 2 && g.starve.blue === 0, '9 存糧回升'); }
 // 9b 沒有事先防備：援兵要走兩回合，到的時候自己已經挨餓、對方已經築好壘，打不下來
-{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); g = step(g, [], [mv('bC', 'bR2', 4, 0)]); g = step(g, [], [mv('bR2', 'bR1', 4, 0)]);
+{ let g = north(R.newGame()); g = step(g, [mv('ne', 'bR1', 0, 2)]); g = step(g, [], [mv('bC', 'bR2', 4, 0)]); g = step(g, [], [mv('bR2', 'bR1', 4, 0)]);
   ok(g.cut.blue === 'bR1' && g.u.red.bR1?.cav === 1 && g.u.blue.bR2?.inf === 2, '9b 太晚反擊'); }
-// 10 棋盤：16 個點位全部連通；雙方繞到對方糧道遠段的最短路都是 4 格，遠段離自家本陣 2 格
-{ ok(Object.keys(R.NODES).length === 16 && Object.keys(R.NODES).every(n => R.dist('rC', n) < 99), '10 連通'); ok(R.dist('rC', 'bR1') === 4 && R.dist('bC', 'rR1') === 4 && R.dist('bC', 'bR1') === 2 && R.dist('rC', 'rR1') === 2 && R.dist('rC', 'bR2') === 4 && R.dist('bC', 'rR2') === 4, '10 距離'); }
+// 10 棋盤：18 個點位全部連通；雙方繞到對方糧道遠段的最短路都是 5 格，遠段離自家本陣 2 格
+{ ok(Object.keys(R.NODES).length === 18 && Object.keys(R.NODES).every(n => R.dist('rC', n) < 99), '10 連通'); ok(R.dist('rC', 'bR1') === 5 && R.dist('bC', 'rR1') === 5 && R.dist('bC', 'bR1') === 2 && R.dist('rC', 'rR1') === 2 && R.dist('rC', 'bR2') === 5 && R.dist('bC', 'rR2') === 5 && R.dist('rC', 'bC') === 4, '10 距離'); }
 // 11 被隔開算斷糧：藍軍 6 步卒出擊到前哨高地，紅軍騎兵從南路插到藍軍陣前，藍軍回不了營
-{ let g = R.newGame(); g = step(g, [mv('rC', ['rR2', 'rw'], 0, 2)], [mv('bC', 'bq', 6, 0)]); g = step(g, [mv('rw', 'ds', 0, 2)], [mv('bq', 'dv', 6, 0)]); g = step(g, [mv('ds', 'bq', 0, 2)], [mv('dv', 'gp', 6, 0)]);
+{ let g = R.newGame(); g = step(g, [mv('rC', ['rR2', 'rw'], 0, 2)], [mv('bC', 'bq', 6, 0)]); g = step(g, [mv('rw', 'ds', 0, 2)], [mv('bq', 'dv', 6, 0)]); g = step(g, [mv('ds', ['bs', 'bq'], 0, 2)], [mv('dv', 'gp', 6, 0)]);
   ok(g.iso.blue.gp === 1 && !R.linked(g, 'blue', 'gp') && R.viewFor(g, 'blue').mine.gp.iso === 1 && !g.iso.red.bq, '11 被隔開');
   g = step(g, [mv('rC', 'gp', 3, 0)]); ok(g.lost.red === 1 && g.u.blue.gp?.inf === 5 && g.iso.blue.gp === 2, '11 被隔開的部隊戰力減半（6×0.5＝3，和 3 個步卒打平）');
   g = step(g); ok(!g.u.blue.gp && g.lost.blue === 6 && g.status === 'playing', '11 被隔開三回合潰散'); }
-// 12 繞到敵後的騎兵只要還有一條路能回家，就不算被隔開；路打通也就解除
-{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(!g.iso.red.bR1 && R.linked(g, 'red', 'bR1'), '12 有路可回'); }
+// 12 繞到敵後的騎兵只要還有一條路能回家，就不算被孤立
+{ let g = north(R.newGame()); g = step(g, [mv('ne', 'bR1', 0, 2)]); ok(!g.iso.red.bR1 && R.linked(g, 'red', 'bR1'), '12 有路可回'); }
 // 13 打滿回合：卡住對方糧道比較久的一方勝，並說明理由
-{ let g = R.newGame(); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(g.cutTurns.blue === 1, '13 記回合'); g = step(g, [mv('bR1', ['ne', 'nw'], 0, 2)]); while (g.status === 'playing') g = step(g);
+{ let g = north(R.newGame()); g = step(g, [mv('ne', 'bR1', 0, 2)]); ok(g.cutTurns.blue === 1, '13 記回合'); g = step(g, [mv('bR1', ['ne', 'nw'], 0, 2)]); while (g.status === 'playing') g = step(g);
   ok(g.status === 'red_win' && g.how === 'time' && g.result.includes('紅軍卡住藍軍糧道 1 回合') && g.result.includes('卡住對方糧道比較久'), '13 卡得久的勝'); }
 // 14 打滿回合：都沒卡糧道就比兵力；兵力也一樣就平手
 { let g = R.newGame(); while (g.status === 'playing') g = step(g); ok(g.status === 'draw' && g.result.includes('平手') && g.result.includes('都沒有卡住'), '14 平手');
   g = R.newGame(); g = step(g, [mv('rC', 'gp', 2, 0)], [mv('bC', 'bq', 3, 0)]); g = step(g, [mv('gp', 'dv', 2, 0)]); g = step(g, [], [mv('bq', 'dv', 3, 0)]); while (g.status === 'playing') g = step(g, [], []);
   ok(g.how === 'time' && g.status === 'blue_win' && g.result.includes('改比剩下的兵力'), '14 比兵力'); }
-// 15 敵方糧道一開始不標示：騎兵看兩格，看到就算發現；截到就整條都知道；第 3 回合結束還沒找到，斥候回報
-{ let g = R.newGame(); ok(R.viewFor(g, 'red').known.length === 0 && g.known.blue.length === 0, '15 開局不知道'); g = step(g, [mv('rC', ['lw', 'nw'], 0, 2)]); ok(g.known.red.length === 0 && g.known.blue.length === 0, '15 隔兩格還看不到糧車');
-  g = step(g, [mv('nw', ['ne', 'bR1'], 0, 2)]); ok(g.known.red.length === 2 && g.pub.blue && !g.pub.red, '15 截到就知道整條'); g = step(g); ok(g.known.blue.length === 2 && g.log.at(-1).lines.some(l => l.vis === 'blue' && l.m && l.m.k === 'scout'), '15 斥候回報只給自己看'); }
+// 15 敵方糧道一開始不標示：走到旁邊那一格才看得到；截到就公開；第 3 回合結束還沒找到，斥候回報
+{ let g = R.newGame(); ok(R.viewFor(g, 'red').known.length === 0 && g.known.blue.length === 0, '15 開局不知道'); g = step(g, [mv('rC', ['lw', 'nh'], 0, 2)]); ok(g.known.red.length === 0, '15 還沒走到旁邊');
+  g = step(g, [mv('nh', ['nw', 'ne'], 0, 2)]); ok(g.known.red.length === 2 && !g.pub.blue && g.known.blue.length === 0, '15 走到旁邊就看到糧車'); g = step(g, [mv('ne', 'bR1', 0, 2)]);
+  ok(g.pub.blue && !g.pub.red && g.known.blue.length === 2 && g.log.at(-1).lines.some(l => l.vis === 'blue' && l.m && l.m.k === 'scout'), '15 截到就公開；斥候回報只給自己看'); }
 // 隨機對局
 let seed = 3; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, pick = a => a[Math.floor(rnd() * a.length)];
 const st = { red_win: 0, blue_win: 0, draw: 0, len: 0, how: {} }, NG = 20000;
