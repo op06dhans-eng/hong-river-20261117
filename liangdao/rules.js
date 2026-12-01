@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
 // 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→本陣」這條糧道運上來。
 // 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
-export const VERSION = 12;
+export const VERSION = 13;
 export const DEFAULTS = {
   inf: 8, cav: 2,      // 步卒、騎兵（單位數）
   turns: 12,           // 回合上限
@@ -101,7 +101,6 @@ export function resolveTurn(prev, ordersIn, lean = false) {
   const battles = [];
   // 先看到，才會打：出發時就看得到那裡有敵軍，走過去才算進攻；半路才撞見的，先停下來、不交戰，下一回合再決定
   const knew = (s, n) => sight0[s].has(n) && (startHad[other(s)][n] || 0) > 0;
-  const meet0 = new Set(g.meet || []), meetNow = [];   // meet：上一回合雙方同時趕到、各自退回的點位（這一回合又同時趕到，就打）
   const sumOf = L => L.reduce((t, x) => ({ inf: t.inf + x.inf, cav: t.cav + x.cav }), { inf: 0, cav: 0 });
   const NEXT = '現在互相看得到了；下一回合誰再往前，就是進攻。';
   // 每一方的移動群
@@ -160,10 +159,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
         say(`【遭遇：沒有交戰】${sideName(att)}（${ustr(ta.inf, ta.cav)}）從${from}往${nodeName(n)}前進，走近才發現${sideName(def)}（${ustr(T[def].inf, T[def].cav)}）在那裡。出發時沒看到對方，所以先停在${from}，沒有交戰。${NEXT}`, 'all', { k: 'meet', node: n });
         softBack(att); continue;
       }
-      if (!def && !meet0.has(n)) {   // 雙方同時趕到一個空的點位：第一次不打，各自退回
-        say(`【遭遇：沒有交戰】紅軍（${ustr(T.red.inf, T.red.cav)}）和藍軍（${ustr(T.blue.inf, T.blue.cav)}）同時趕到${nodeName(n)}。出發時雙方都沒看到對方，所以都停下來，各自退回原地。下一回合如果雙方又同時進到${nodeName(n)}，就會打起來；只有一方進去，就直接占住。`, 'all', { k: 'meet', node: n });
-        softBack('red'); softBack('blue'); meetNow.push(n); continue;
-      }
+      // 雙方同時趕到一個空的點位：不期而遇，當場交戰（遭遇戰），人多的占住
       battles.push({ node: n });
       for (const s of S) for (const x of come[s]) x.engaged = true;
       const L0 = { ...g.lost }, LS = () => ({ red: g.lost.red - L0.red, blue: g.lost.blue - L0.blue }), V = (h, v) => h.replace('】', `：${v}】`);
@@ -184,7 +180,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
           say(`${V(head, sideName(def) + '守住')}攻不下來：${sideName(att)}${tie ? '折損 1 個單位' : '折損一半'}、退回原地${hard ? `；守軍折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, pw: { red: P.red, blue: P.blue }, win: def, att, v: sideName(def) + '守住', loss: LS() });
         }
       } else {
-        const head = `【${nodeName(n)}遭遇戰】${desc('red')}與${desc('blue')}同時趕到。`;
+        const head = `【${nodeName(n)}遭遇戰】${desc('red')}與${desc('blue')}同時趕到${nodeName(n)}，不期而遇，當場交戰。`;
         if (P.red === P.blue) { hitSide('red', 1); hitSide('blue', 1); backHome('red'); backHome('blue'); say(`${V(head, '不分勝負')}勢均力敵，各折損 1 個單位，各自退回原地。`, 'all', { k: 'battle', node: n, pw: { red: P.red, blue: P.blue }, win: null, v: '不分勝負', loss: LS() }); }
         else { const w = P.red > P.blue ? 'red' : 'blue', l = other(w), hard = P[l] * 2 >= P[w]; hitSide(l, Math.ceil((T[l].inf + T[l].cav) / 2)); if (hard) hitSide(w, 1); backHome(l); for (const x of come[w]) { add(w, n, x.inf, x.cav); x.at = n; }
           say(`${V(head, sideName(w) + '占住')}${sideName(w)}占住了這裡：${sideName(l)}折損一半、退回原地${hard ? `；${sideName(w)}折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, pw: { red: P.red, blue: P.blue }, win: w, v: sideName(w) + '占住', loss: LS() }); }
@@ -201,7 +197,6 @@ export function resolveTurn(prev, ordersIn, lean = false) {
     }
   }
   for (const s of S) for (const n in g.u[s]) if (!cnt(g.u[s][n])) delete g.u[s][n];
-  g.meet = meetNow;
   // 行軍紀錄（對方看不看得到，看起點與終點在不在視野內）
   const sight1 = { red: sightOf(g, 'red'), blue: sightOf(g, 'blue') };
   if (!lean) { const mvs = []; for (const x of groups) for (const [a, b, i, c] of x.moves) { const e = other(x.side), seen = sight0[e].has(a) || sight1[e].has(b);

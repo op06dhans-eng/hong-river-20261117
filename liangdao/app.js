@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
-import * as R from './rules.js?v=13';
-import { boardSvg, playEvents } from './map.js?v=16';
-import * as B from './bots.js?v=13';
+import * as R from './rules.js?v=14';
+import { boardSvg, playEvents } from './map.js?v=17';
+import * as B from './bots.js?v=14';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -113,7 +113,8 @@ function rulesHtml(c) {
   <li><b>找糧道</b>：自己的糧道一開始就看得到。<b>敵方的糧道沒有標示</b>，要派兵走到它旁邊那一格、看到糧車經過才會標出來；第 ${c.scout} 回合結束還沒找到，斥候會回報。</li>
   <li><b>存糧</b>夠吃 ${c.stock} 回合。糧道被截，每回合少 1；吃完後全軍<b>挨餓，戰力減半</b>；再斷糧 ${c.starve} 回合全軍潰散。糧道打通就恢復。</li>
   <li><b>被孤立、糧道不通</b>：一支部隊和自己的本陣之間被敵軍擋住、沒有別的路可以回去，糧就送不到：<b>戰力減半</b>，連續 ${c.iso} 回合沒打通就潰散（棋子上會標「被孤立」）。出擊前先看背後有沒有可能被抄。</li>
-  <li><b>先看到，才會打</b>：下令時就看得到那裡有敵軍，走過去才算進攻。半路才撞見的（騎兵走到第二格才遇上、雙方同時趕到同一個空點位），<b>雙方先停下來、不交戰</b>，戰報會寫「遭遇：沒有交戰」；下一回合要打、要守、要退，由你們決定。</li>
+  <li><b>先看到，才會打</b>：下令時就看得到那裡有敵軍，走過去才算進攻。騎兵走到第二格才在路上撞見敵軍、或走近才發現那裡有敵軍，<b>會先停下來、不交戰</b>，戰報會寫「遭遇：沒有交戰」；下一回合要打、要守、要退，由你們決定。</li>
+  <li><b>不期而遇</b>：雙方<b>同時趕到同一個沒有人的點位</b>，躲不掉，當場打一場遭遇戰，人多的占住那裡。</li>
   <li><b>交戰</b>：走進<b>看得到敵軍</b>的點位就開打，比戰力（人數）。多的一方贏；輸的折損一半並敗退。贏的一方如果對手戰力達到自己的一半，也折損 1 個單位。平手時進攻方退回，雙方各折 1。</li>
   <li><b>有壘 ×${c.fort}</b>：本陣永遠有壘。<b>糧道上的點位</b>（自己的或敵人的都算），原地守滿一回合就築好壘（棋子外面多一圈柵欄）；剛到的部隊沒有壘，棋子旁會標「築壘中」：這時去打它，它還沒有加成。</li>
   <li><b>河谷</b>：站在河谷低處的部隊，以及從河谷往上進攻的部隊，戰力減半；河谷裡也不能築壘。</li>
@@ -171,7 +172,7 @@ const V3 = (() => {
   const flush = () => { if (!on || !ready || hold || !last) return; const j = JSON.stringify(last); if (j === sent) return; sent = j; post({ t: 'state', st: last }); };
   const sync = () => {
     btn.textContent = on ? '切到平面' : '切到立體'; document.body.classList.toggle('v3on', on); box.hidden = !on || !shown;
-    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=30'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
+    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=31'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
   };
   const fail = () => { if (!on) return; on = false; clearTimeout(tmr); clearTimeout(dog); if (fr) { fr.remove(); fr = null; } sync(); toast('立體地圖沒有載入成功，已改用平面地圖', '#52606d'); const f = onPlayed; onPlayed = null; f && f(false); };
   btn.onclick = () => { if (onPlayed) return toast('演出中，等這一回合播完再切換', '#52606d'); on = !on; try { localStorage.setItem('ld:view', on ? '3d' : '2d'); } catch (e) { } sent = ''; sync(); flush(); };
@@ -426,7 +427,7 @@ if (role === 'red' || role === 'blue') {
       else h = `<div class="card"><h2>你是${SN[me]}：三句話看懂</h2><ul class="rep">
         <li><b>${me === 'red' ? '左邊（西）是我方，右邊（東）是敵方。' : '右邊（東）是我方，左邊（西）是敵方。'}</b>部隊都在本陣裡。糧車每一回合從${me === 'red' ? '南邊' : '東北邊'}的糧倉，沿著那條黃色大路（糧道）運進本陣。<b>敵方的糧道在哪裡，地圖上沒有標</b>：派兵走到它旁邊那一格，看到糧車經過，那條路才會標出來。</li>
         <li><b>敵軍站上你的糧道，你就斷糧。</b>存糧只夠 ${c.stock} 回合；吃完全軍戰力減半，再 ${c.starve} 回合就潰散。反過來，你也可以派兵走北路或南路繞過去，站上敵人的糧道。</li>
-        <li><b>點自己的部隊，選要派幾個，再點要去的地方。</b>步卒一回合走一格，騎兵走兩格。走進<b>看得到敵軍</b>的點位就開打，人多的贏（半路才撞見的敵軍不會打，雙方先停下）；守在壘裡的戰力加倍，站在河谷低處的減半。</li></ul>
+        <li><b>點自己的部隊，選要派幾個，再點要去的地方。</b>步卒一回合走一格，騎兵走兩格。走進<b>看得到敵軍</b>的點位就開打，人多的贏（騎兵半路才撞見的敵軍不會打，先停下；但雙方同時趕到同一個空點位會當場開打）；守在壘裡的戰力加倍，站在河谷低處的減半。</li></ul>
         <div class="hint">灰影加問號＝看不到的地方。下好命令按最下面「送出」。</div></div>`;
     }
     pane.innerHTML = h;
