@@ -355,7 +355,7 @@ function build(idx) {
           else if (x.k === 'rout' && ND[x.node]) tmp.push(note(x.node, '潰散', '#52606d'));
           else if (x.k === 'iso' && ND[x.node]) tmp.push(note(x.node, `被孤立第 ${x.t} 回合`, '#52606d'));
           else if (x.k === 'supply') { const camp = x.side === 'red' ? 'rC' : 'bC'; if (x.open) tmp.push(note(camp, '糧車進本陣', '#1d7a46', 8.2)); else if (ND[x.at]) tmp.push(note(x.at, x.starve ? `斷糧第 ${x.starve} 回合` : `糧車被攔下，存糧剩 ${x.stock}`, '#a01414', 8.6)); } }
-        frame(); if (!skip) await sleep(1400 + Math.min(2800, String(st.t).length * 36)); for (const o of tmp) scrap(o); }
+        frame(); if (!skip) await sleep(m.manual ? 1e9 : 1400 + Math.min(2800, String(st.t).length * 36)); for (const o of tmp) scrap(o); }
       capEl.innerHTML = ''; busy = false; apply(pend || m.after); pend = null; parent.postMessage({ ld: 1, t: 'played' }, '*'); };
     window.GX = { squad, orderArrow, cart, depot, pillSprite, note, place, scrap, Y };
     API = { state: st => { if (busy) pend = st; else apply(st); }, play, skip: () => { skip = true; }, next: () => { nxt = true; } };

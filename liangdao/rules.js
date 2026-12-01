@@ -130,9 +130,9 @@ export function resolveTurn(prev, ordersIn, lean = false) {
       const head = `【遭遇戰】紅軍（${ustr(ra.inf, ra.cav)}，戰力 ${fmt(pa)}）從${nodeName(a.org)}出發，藍軍（${ustr(rb.inf, rb.cav)}，戰力 ${fmt(pb)}）從${nodeName(a.to)}出發，在半路迎面撞上。`;
       const hit = (L, k) => { for (const x of L) { if (k <= 0) break; k -= lose(x, k); } };
       let w = null;
-      if (pa === pb) { hit(A, 1); hit(B, 1); say(`${V(head, '不分勝負')}勢均力敵，各折損 1 個單位，各自退回原地。`, 'all', { k: 'clash', a: a.org, b: a.to, win: null, v: '不分勝負', loss: LS() }); }
+      if (pa === pb) { hit(A, 1); hit(B, 1); say(`${V(head, '不分勝負')}勢均力敵，各折損 1 個單位，各自退回原地。`, 'all', { k: 'clash', a: a.org, b: a.to, pw: { red: pa, blue: pb }, win: null, v: '不分勝負', loss: LS() }); }
       else { w = pa > pb ? 'red' : 'blue'; const LW = w === 'red' ? A : B, LL = w === 'red' ? B : A, tot = sum(LL), hard = Math.min(pa, pb) * 2 >= Math.max(pa, pb); hit(LL, Math.ceil((tot.inf + tot.cav) / 2)); if (hard) hit(LW, 1);
-        say(`${V(head, sideName(w) + '占上風')}${sideName(w)}占上風：${sideName(other(w))}折損一半${hard ? `，${sideName(w)}折損 1 個單位` : ''}，雙方退回原地。`, 'all', { k: 'clash', a: a.org, b: a.to, win: w, v: sideName(w) + '占上風', loss: LS() }); }
+        say(`${V(head, sideName(w) + '占上風')}${sideName(w)}占上風：${sideName(other(w))}折損一半${hard ? `，${sideName(w)}折損 1 個單位` : ''}，雙方退回原地。`, 'all', { k: 'clash', a: a.org, b: a.to, pw: { red: pa, blue: pb }, win: w, v: sideName(w) + '占上風', loss: LS() }); }
       for (const x of [...A, ...B]) retreats.push({ side: x.side, to: x.org, inf: x.inf, cav: x.cav, back: true });
       battles.push({ node: a.org }, { node: a.to });
     }
@@ -176,18 +176,18 @@ export function resolveTurn(prev, ordersIn, lean = false) {
           if (g.u[def][n]) g.u[def][n] = { inf: 0, cav: 0 }; for (const x of come[def]) x.inf = x.cav = 0;
           retreats.push({ side: def, from: n, inf: rest.inf, cav: rest.cav, back: false, avoid: come[att].map(x => x.org) });
           for (const x of come[att]) { add(att, n, x.inf, x.cav); x.at = n; }
-          say(`${V(head, sideName(att) + '攻下')}${sideName(att)}攻下來了：守軍折損一半、敗退${hard ? `；${sideName(att)}折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, win: att, att, v: sideName(att) + '攻下', loss: LS() });
+          say(`${V(head, sideName(att) + '攻下')}${sideName(att)}攻下來了：守軍折損一半、敗退${hard ? `；${sideName(att)}折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, pw: { red: P.red, blue: P.blue }, win: att, att, v: sideName(att) + '攻下', loss: LS() });
         } else {
           const tie = P[att] === P[def], hard = tie || P[att] * 2 >= P[def];
           hitSide(att, tie ? 1 : Math.ceil((T[att].inf + T[att].cav) / 2)); if (hard) hitSide(def, 1);
           backHome(att); for (const x of come[def]) { add(def, n, x.inf, x.cav); x.at = n; }
-          say(`${V(head, sideName(def) + '守住')}攻不下來：${sideName(att)}${tie ? '折損 1 個單位' : '折損一半'}、退回原地${hard ? `；守軍折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, win: def, att, v: sideName(def) + '守住', loss: LS() });
+          say(`${V(head, sideName(def) + '守住')}攻不下來：${sideName(att)}${tie ? '折損 1 個單位' : '折損一半'}、退回原地${hard ? `；守軍折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, pw: { red: P.red, blue: P.blue }, win: def, att, v: sideName(def) + '守住', loss: LS() });
         }
       } else {
         const head = `【${nodeName(n)}遭遇戰】${desc('red')}與${desc('blue')}同時趕到。`;
-        if (P.red === P.blue) { hitSide('red', 1); hitSide('blue', 1); backHome('red'); backHome('blue'); say(`${V(head, '不分勝負')}勢均力敵，各折損 1 個單位，各自退回原地。`, 'all', { k: 'battle', node: n, win: null, v: '不分勝負', loss: LS() }); }
+        if (P.red === P.blue) { hitSide('red', 1); hitSide('blue', 1); backHome('red'); backHome('blue'); say(`${V(head, '不分勝負')}勢均力敵，各折損 1 個單位，各自退回原地。`, 'all', { k: 'battle', node: n, pw: { red: P.red, blue: P.blue }, win: null, v: '不分勝負', loss: LS() }); }
         else { const w = P.red > P.blue ? 'red' : 'blue', l = other(w), hard = P[l] * 2 >= P[w]; hitSide(l, Math.ceil((T[l].inf + T[l].cav) / 2)); if (hard) hitSide(w, 1); backHome(l); for (const x of come[w]) { add(w, n, x.inf, x.cav); x.at = n; }
-          say(`${V(head, sideName(w) + '占住')}${sideName(w)}占住了這裡：${sideName(l)}折損一半、退回原地${hard ? `；${sideName(w)}折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, win: w, v: sideName(w) + '占住', loss: LS() }); }
+          say(`${V(head, sideName(w) + '占住')}${sideName(w)}占住了這裡：${sideName(l)}折損一半、退回原地${hard ? `；${sideName(w)}折損 1 個單位` : ''}。`, 'all', { k: 'battle', node: n, pw: { red: P.red, blue: P.blue }, win: w, v: sideName(w) + '占住', loss: LS() }); }
       }
     }
     // 三、敗退

@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
-import * as R from './rules.js?v=12';
-import { boardSvg, playEvents } from './map.js?v=15';
-import * as B from './bots.js?v=12';
+import * as R from './rules.js?v=13';
+import { boardSvg, playEvents } from './map.js?v=16';
+import * as B from './bots.js?v=13';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -65,8 +65,8 @@ async function makeBackend() {
 const SOLO_PLANS = Object.keys(B.PLANS).filter(k => !k.startsWith('正面強攻') && !k.startsWith('龜縮'));
 function newBot(any) { const names = any ? Object.keys(B.PLANS) : SOLO_PLANS, name = names[Math.floor(Math.random() * names.length)], fn = B.makeBot(B.PLANS[name]), mem = {}; return { name, order: (g, s) => fn(R.viewFor(g, s), mem) }; }
 // 字幕與演出控制
-async function runPlayback(box, capEl, lines, label, draw, nm = s => SN[s], lab = R.nodeName) {
-  const ctl = { stop: false, _res: null, wait(ms) { return new Promise(r => { if (ctl.stop) return r(); const t = setTimeout(done, ms); function done() { clearTimeout(t); ctl._res = null; r(); } ctl._res = done; }); } };
+async function runPlayback(box, capEl, lines, label, draw, nm = s => SN[s], lab = R.nodeName, opt = {}) {
+  const ctl = { stop: false, manual: !!opt.manual, _res: null, wait(ms) { return new Promise(r => { if (ctl.stop) return r(); if (ctl.manual && ms >= 1000) ms = 1e9; const t = setTimeout(done, ms); function done() { clearTimeout(t); ctl._res = null; r(); } ctl._res = done; }); } };
   runPlayback.ctl = ctl;
   const mv = lines.filter(l => l.m && l.m.k === 'move'), rest = lines.filter(l => !(l.m && l.m.k === 'move')), steps = [];
   if (mv.length) {
@@ -78,7 +78,7 @@ async function runPlayback(box, capEl, lines, label, draw, nm = s => SN[s], lab 
   for (const l of rest) steps.push({ t: l.t, items: l.m ? [l.m] : [] });
   capEl.hidden = false;
   capEl.onclick = e => { const a = e.target.closest('[data-c]'); if (a && a.dataset.c === 'skip') ctl.stop = true; ctl._res && ctl._res(); };
-  const cap = (t, i, n) => { capEl.innerHTML = `<div class="capt"><b>${label}（${i + 1}／${n}）</b>${esc(t)}</div><div class="capb"><button data-c="next">下一步 ▶</button><button data-c="skip">略過</button></div>`; };
+  const cap = (t, i, n) => { capEl.innerHTML = `<div class="capt"><b>${label}（${i + 1}／${n}）</b>${esc(t)}</div><div class="capb"><button data-c="next">下一步 ▶</button><button data-c="skip">${opt.skipText || '略過'}</button>${opt.extra || ''}</div>`; };
   if (!(V3.active() && await V3.play(steps, label, draw, cap, ctl)) && !ctl.stop) await playEvents(box, steps, cap, ctl, draw);
   capEl.hidden = true; runPlayback.ctl = null;
 }
@@ -94,8 +94,8 @@ function reviewTable(fin) {
   return `<div class="scroll"><table><tr><th rowspan="2">回合</th><th colspan="3" class="tagR">紅軍</th><th colspan="3" class="tagB">藍軍</th></tr><tr><th>兵力</th><th>存糧</th><th>糧道</th><th>兵力</th><th>存糧</th><th>糧道</th></tr>
   ${fin.hist.map(h => `<tr><td>${h.turn}</td>${cell(h, 'red')}${cell(h, 'blue')}</tr>`).join('')}</table></div>`;
 }
-const STORYBTN = window.LD_BUNDLED ? '' : '<div class="row" style="margin:8px 0"><button class="btn go" data-story="1">▶ 播放講解動畫</button></div>';
-const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元前 260 年）</h2>${STORYBTN}
+const STORYBTN = window.LD_BUNDLED ? '' : '<button class="btn go" data-story="1">③ 播放講解動畫</button>';
+const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元前 260 年）</h2>
 <p><span class="tagR">紅軍是秦軍</span>，<span class="tagB">藍軍是趙軍</span>。兩軍在長平築壘對峙。趙將廉頗堅壁不出，秦軍攻不下來；趙王嫌他怯戰，改派趙括。趙括一到就出壘進攻。</p>
 <p>秦將白起假裝敗退，把趙軍引到秦軍壁壘前，另外派出兩支奇兵：<b>二萬五千人繞到趙軍背後，五千騎兵插進趙軍與壁壘之間</b>，趙軍被切成兩段，糧道斷絕。秦王聽說趙軍糧道已斷，親自到河內，徵發十五歲以上的男子全數趕赴長平，攔截趙國的援軍與糧食。</p>
 <p>趙軍斷糧四十六天，分四隊輪番突圍都衝不出去，趙括親自率精兵搏戰，中箭身亡，趙軍投降。（《史記．白起王翦列傳》）</p>
@@ -162,7 +162,7 @@ const V3 = (() => {
   const can = location.protocol !== 'file:' && !window.LD_BUNDLED && !!window.WebGLRenderingContext;
   const saved = (() => { try { return localStorage.getItem('ld:view'); } catch (e) { return null; } })();
   let on = can && (params.get('v') || saved || (/github\.io$/.test(location.hostname) ? '3d' : '2d')) === '3d';
-  let ready = false, fr = null, last = null, sent = '', hold = false, shown = true, tmr = null, dog = null, onStep = null, onPlayed = null;
+  let ready = false, fr = null, last = null, sent = '', hold = false, noDog = false, shown = true, tmr = null, dog = null, onStep = null, onPlayed = null;
   const box = $('#map3'), btn = document.createElement('button'); btn.id = 'vsw';
   if (can) $('#top').insertBefore(btn, $('#net'));
   const post = m => { try { fr && fr.contentWindow.postMessage({ ld: 1, ...m }, '*'); } catch (e) { } };
@@ -171,7 +171,7 @@ const V3 = (() => {
   const flush = () => { if (!on || !ready || hold || !last) return; const j = JSON.stringify(last); if (j === sent) return; sent = j; post({ t: 'state', st: last }); };
   const sync = () => {
     btn.textContent = on ? '切到平面' : '切到立體'; document.body.classList.toggle('v3on', on); box.hidden = !on || !shown;
-    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=21'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
+    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=30'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
   };
   const fail = () => { if (!on) return; on = false; clearTimeout(tmr); clearTimeout(dog); if (fr) { fr.remove(); fr = null; } sync(); toast('立體地圖沒有載入成功，已改用平面地圖', '#52606d'); const f = onPlayed; onPlayed = null; f && f(false); };
   btn.onclick = () => { if (onPlayed) return toast('演出中，等這一回合播完再切換', '#52606d'); on = !on; try { localStorage.setItem('ld:view', on ? '3d' : '2d'); } catch (e) { } sent = ''; sync(); flush(); };
@@ -180,15 +180,15 @@ const V3 = (() => {
     else if (m.t === 'fail') { if (!ready) fail(); }
     else if (m.t === 'lost') fail();
     else if (m.t === 'tap') { const el = mapbox.querySelector(`.hot[data-node="${m.node}"]`); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
-    else if (m.t === 'step') { clearTimeout(dog); dog = setTimeout(fail, 30000); onStep && onStep(m.text, m.i, m.n); }
+    else if (m.t === 'step') { clearTimeout(dog); if (!noDog) dog = setTimeout(fail, 30000); onStep && onStep(m.text, m.i, m.n); }
     else if (m.t === 'played') { clearTimeout(dog); const f = onPlayed; onPlayed = null; sent = ''; f && f(true); } });
   sync();
   return {
     active: () => on && ready,
     push(o) { shown = !!o; if (o) last = toState(o); sync(); flush(); },
     // 一回合的演出：先向畫圖的函式要「演出前」和「演出後」兩個局面，再交給立體地圖自己演
-    play(steps, label, draw, cap, ctl) { hold = true; draw('before'); const before = last; draw('after'); const after = last; hold = false;
-      return new Promise(res => { onStep = cap; onPlayed = ok => { onStep = null; ctl._res = null; res(ok); }; ctl._res = () => post({ t: ctl.stop ? 'skip' : 'next' }); clearTimeout(dog); dog = setTimeout(fail, 30000); post({ t: 'play', label, steps, before, after }); }); },
+    play(steps, label, draw, cap, ctl) { noDog = !!ctl.manual; hold = true; draw('before'); const before = last; draw('after'); const after = last; hold = false;
+      return new Promise(res => { onStep = cap; onPlayed = ok => { onStep = null; ctl._res = null; res(ok); }; ctl._res = () => post({ t: ctl.stop ? 'skip' : 'next' }); clearTimeout(dog); if (!noDog) dog = setTimeout(fail, 30000); post({ t: 'play', label, steps, before, after, manual: !!ctl.manual }); }); },
   };
 })();
 // 講解動畫：蓋滿整個畫面的內嵌框，右上角可關閉
@@ -231,6 +231,26 @@ if (role === 'ref') {
     if (!playing && g.status === 'playing') for (const s of ['red', 'blue']) if (valid(s)) for (const o of R.sanitize(g, s, ord[s].o)) arrows.push({ side: s, ...o });
     renderMap({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: b ? { red: before.red, blue: before.blue } : { red: withDug(g, 'red'), blue: withDug(g, 'blue') }, see: null, cut: b ? before.cut : g.cut, allCarts: true, orders: arrows, hot: false });
   };
+  // 戰場重播：用每一回合存下來的命令，從開局重新算一遍，一回合一回合演給全班看（先看雙方的命令，再看行軍、交戰與結果）
+  let rp = null;
+  const why = m => { if (!m || !m.pw) return ''; const r = m.pw.red, b = m.pw.blue, f = x => (Number.isInteger(x) ? x : x.toFixed(1)); return '　▶ 勝負原因：' + (r === b ? `雙方戰力都是 ${f(r)}，誰也壓不過誰` : `${r > b ? '紅軍' : '藍軍'}戰力 ${f(Math.max(r, b))}，比${r > b ? '藍軍' : '紅軍'}的 ${f(Math.min(r, b))} 大`) + '（戰力＝人數，再乘上括號裡的加成或減半）。'; };
+  const capWait = html => new Promise(res => { capEl.hidden = false; capEl.innerHTML = html; capEl.onclick = e => { if (e.target.closest('[data-c]')) res(); }; });
+  async function replayAll(from = 1) {
+    if (playing || !g.hist.length) return; const S = [R.newGame(g.cfg)]; for (const h of g.hist) S.push(R.resolveTurn(S.at(-1), h.orders));
+    if (JSON.stringify(S.at(-1).u) !== JSON.stringify(g.u)) { toast('重播資料和這一局對不上，無法重播', '#a01414'); return; }
+    playing = true; rp = { n: g.hist.length, t: from, stop: false, jump: 0 }; const endBtn = '<button data-c="end">結束重播</button>';
+    let t = from;
+    while (t <= rp.n && !rp.stop) {
+      rp.t = t; render(); const b = S[t - 1], a2 = S[t], O = g.hist[t - 1].orders, arrows = ['red', 'blue'].flatMap(s => (O[s] || []).map(o => ({ side: s, ...o })));
+      const drawR = stage => { const x = stage === 'after' ? a2 : b; renderMap({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: { red: withDug(x, 'red'), blue: withDug(x, 'blue') }, see: null, cut: x.cut, allCarts: true, orders: stage === 'plan' ? arrows : [], hot: false }); };
+      drawR('plan'); const ot = s => (O[s] || []).map(o => esc(ordText(o))).join('；') || '全軍原地不動';
+      await capWait(`<div class="capt"><b>戰場重播　第 ${t}／${rp.n} 回合　雙方的命令（地圖上的箭頭）</b><span class="tagR">紅軍</span>：${ot('red')}<br><span class="tagB">藍軍</span>：${ot('blue')}</div><div class="capb"><button data-c="next">看這一回合的結果 ▶</button>${endBtn}</div>`);
+      if (!rp.stop && !rp.jump) await runPlayback(mapbox, capEl, a2.log.at(-1).lines.map(l => ({ t: (l.vis === 'all' ? '' : `〔當時只有${SN[l.vis]}知道〕`) + l.t + why(l.m), m: l.m })), `戰場重播　第 ${t}／${rp.n} 回合`, drawR, undefined, undefined, { manual: true, skipText: '跳到下一回合', extra: endBtn });
+      if (rp.jump) { t = rp.jump; rp.jump = 0; } else t++;
+    }
+    capEl.hidden = true; playing = false; rp = null; render();
+  }
+  capEl.addEventListener('click', e => { const b = e.target.closest('[data-c=end]'); if (b && rp) { rp.stop = true; stopPlayback(); } });
   async function playback() {
     const L = g.log.at(-1); if (!L || playing) return; if (lobby) { setPlayed(g.gid + ':' + L.turn); render(); return; } playing = true; setPlayed(g.gid + ':' + L.turn); render();
     await runPlayback(mapbox, capEl, L.lines.map(l => ({ t: (l.vis === 'all' ? '' : `〔只有${SN[l.vis]}知道〕`) + l.t, m: l.m })), `第 ${L.turn} 回合`, draw);
@@ -254,7 +274,7 @@ if (role === 'ref') {
             ${both ? '' : '<button class="btn" data-a="bots">電腦代下（沒下令的一方）並結算</button>'}
             <button class="btn" data-a="force">${arm === 'force' ? '再按一次確定（沒下令的一方原地不動）' : '不等了，直接結算'}</button>
             <button class="btn danger" data-a="restart">${arm === 'restart' ? '再按一次確定重新開始' : '重新開始'}</button></div>`}
-          <div class="row" style="margin-top:12px"><button class="btn" data-a="enter">進入主控畫面（看得到雙方全部，只給老師看）</button></div>
+          <div class="row" style="margin-top:12px"><button class="btn${over ? ' go' : ''}" data-a="enter">${over ? '進入主控畫面：戰場重播、揭曉、講解動畫' : '進入主控畫面（看得到雙方全部，只給老師看）'}</button></div>
           <p class="sub" style="margin-bottom:0">在這個畫面也可以結算每一回合；經過會在同學的裝置和投影畫面上播放。</p></div>`;
       return;
     }
@@ -264,10 +284,14 @@ if (role === 'ref') {
     tabsEl.innerHTML = '';
     pane.innerHTML = `
       ${over ? `<div class="card"><h2>對戰結束</h2><div class="row">
-          <button class="btn go" data-a="reveal" ${g.revealed ? 'disabled' : ''}>${g.revealed ? '已揭曉戰役' : '揭曉這是哪一場戰役'}</button>
-          <button class="btn" data-a="replay">重播最後一回合</button>
-          <button class="btn danger" data-a="restart">${arm === 'restart' ? '再按一次確定重新開始' : '重新開始一局'}</button></div>
-          <p class="sub">按「揭曉」後，學生手機與投影幕會出現戰役說明。</p>${g.revealed ? STORYBTN : ''}</div>`
+          <button class="btn go" data-a="replayall" ${playing ? 'disabled' : ''}>① 戰場重播（整局，從第 1 回合）</button>
+          <button class="btn go" data-a="reveal" ${g.revealed ? 'disabled' : ''}>${g.revealed ? '② 已揭曉戰役' : '② 揭曉這是哪一場戰役'}</button>
+          ${STORYBTN}</div>
+          ${rp ? `<div class="row" style="margin-top:10px"><span class="sub">重播中，跳到第幾回合：</span>${Array.from({ length: rp.n }, (_, i) => `<button class="btn" style="padding:6px 11px;${rp.t === i + 1 ? 'background:#f0c96a' : ''}" data-rt="${i + 1}">${i + 1}</button>`).join('')}<button class="btn danger" data-a="replayend">結束重播</button></div>` : ''}
+          <div class="row" style="margin-top:10px"><button class="btn" data-a="replay" ${playing ? 'disabled' : ''}>只重播最後一回合</button>
+          <button class="btn danger" data-a="restart">${arm === 'restart' ? '再按一次確定重新開始' : '重新開始一局'}</button>
+          <button class="btn" data-a="lobby">回到掃碼畫面</button></div>
+          <p class="sub" style="margin-bottom:0">這三項只有老師這一頁有，學生的手機上沒有。重播時由你按「下一步」控制節奏，不會自己往下跳。按「揭曉」後，學生手機與投影幕會出現戰役的文字說明。</p></div>`
       : `<div class="card"><h2>第 ${g.turn} 回合：等雙方下令</h2>
           <div class="cols" style="grid-template-columns:1fr 1fr">${sub('red')}${sub('blue')}</div>
           <div class="row" style="margin-top:12px">
@@ -286,10 +310,15 @@ if (role === 'ref') {
       <details><summary>規則速查</summary>${rulesHtml(g.cfg)}</details>`;
   };
   pane.addEventListener('click', e => {
+    const jt = e.target.closest('[data-rt]'); if (jt && rp) { rp.jump = +jt.dataset.rt; stopPlayback(); capEl.querySelector('[data-c]')?.click(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a;
     if (a === 'resolve' || a === 'bots') { arm = ''; resolve(a === 'bots'); playback(); return; }
     if (a === 'replay') { playback(); return; }
-    if (a === 'enter' || a === 'lobby') { stopPlayback(); playing = false; lobby = a === 'lobby'; render(); return; }
+    if (a === 'replayall') { replayAll(1); return; }
+    if (a === 'replayend') { if (rp) { rp.stop = true; stopPlayback(); capEl.querySelector('[data-c]')?.click(); } return; }
+    if (a === 'restart' && arm === 'restart' && rp) { rp.stop = true; stopPlayback(); capEl.querySelector('[data-c]')?.click(); }
+    const endRp = () => { if (rp) { rp.stop = true; stopPlayback(); capEl.querySelector('[data-c]')?.click(); } };
+    if (a === 'enter' || a === 'lobby') { endRp(); stopPlayback(); playing = false; lobby = a === 'lobby'; render(); return; }
     if (a === 'reveal') { g.revealed = true; publish(); toast('已揭曉'); }
     else if (a === 'force' || a === 'restart') {
       if (arm !== a) { arm = a; render(); clearTimeout(render._t); render._t = setTimeout(() => { arm = ''; render(); }, 4000); return; }
