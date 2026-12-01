@@ -277,6 +277,30 @@ async function lunge(id, node, ms = 1400, far = 0.45) { const A = ARM[id], a = [
 function tag(node, text, bg = '#52606d', h = 7.4) { const sp = G.note(node, text, bg, h); sp.scale.multiplyScalar(1.3); TAGS.push(sp); return sp; }
 function tagAt(lon, lat, text, bg = '#52606d', up = 2.4) { const sp = G.pillSprite(text, bg); sp.position.set(bx(lon), BY(lon, lat) + up, bz(lat)); sp.renderOrder = 30; scene.add(sp); TAGS.push(sp); return sp; }
 const clearTags = () => { for (const s of TAGS) G.scrap(s); TAGS.length = 0; };
+// 會長出來的路線箭頭：部隊走到哪，箭頭就畫到哪（箭頭尖跟在部隊後面一小段，不會蓋住部隊）
+function growArrow(side, nodes, text) {
+  const col = side === 'red' ? 0xe23b2e : 0x2f7df0, pts = [];
+  let ctrl = nodes.map(n => ND[n].slice()); { const a = ctrl[0], b = ctrl[1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); ctrl[0] = [a[0] + (b[0] - a[0]) * 2.1 / d, a[1] + (b[1] - a[1]) * 2.1 / d]; const y = ctrl.at(-1), x = ctrl.at(-2), e = Math.hypot(y[0] - x[0], y[1] - x[1]); ctrl[ctrl.length - 1] = [y[0] - (y[0] - x[0]) * 2.0 / e, y[1] - (y[1] - x[1]) * 2.0 / e]; }
+  for (let r = 0; r < 3 && ctrl.length > 2; r++) { const o = [ctrl[0]]; for (let k = 0; k < ctrl.length - 1; k++) { const a = ctrl[k], b = ctrl[k + 1]; if (k > 0) o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]); if (k < ctrl.length - 2) o.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(ctrl.at(-1)); ctrl = o; }
+  for (let k = 0; k < ctrl.length - 1; k++) { const a = ctrl[k], b = ctrl[k + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / 0.3)); for (let t = 0; t < n; t++) pts.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } pts.push(ctrl.at(-1));
+  const n = pts.length, headN = 6, NX = [], GY = pts.map(p => Math.max(H(p[0], p[1]), -0.08) + 0.3);
+  for (let i = 0; i < n; i++) { const q = pts[Math.min(n - 1, i + 1)], o = pts[Math.max(0, i - 1)], tx = q[0] - o[0], tz = q[1] - o[1], L = Math.hypot(tx, tz) || 1; NX.push([-tz / L, tx / L]); }
+  const mk = (c, ro) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((n - 1) * 18), 3)); g.setDrawRange(0, 0); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, fog: false, depthTest: false })); m.renderOrder = ro; m.frustumCulled = false; scene.add(m); TAGS.push(m); return m; };
+  const R = [[mk(0xffffff, 5), 0.62, 1.3, 0], [mk(col, 5.1), 0.44, 1.02, 0.04]];
+  const cv = document.createElement('canvas'); cv.width = Math.max(200, [...text].length * 36 + 40); cv.height = 72; const c = cv.getContext('2d'); c.fillStyle = '#' + col.toString(16).padStart(6, '0'); c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.roundRect ? c.roundRect(4, 6, cv.width - 8, 60, 30) : c.rect(4, 6, cv.width - 8, 60); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '800 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, cv.width / 2, 38);
+  const mi = Math.floor(n * 0.42), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthTest: false })); sp.scale.set(cv.width / 80 * 1.25, 0.9 * 1.25, 1); sp.position.set(pts[mi][0], GY[mi] + 1.1, pts[mi][1]); sp.renderOrder = 9; sp.visible = false; scene.add(sp); TAGS.push(sp);
+  let cur = 0, fn = null;
+  const set = m => { m = Math.max(0, Math.min(n, Math.round(m))); if (m === cur) return; cur = m; sp.visible = m > mi + 2;
+    for (const [mesh, w, hw, dy] of R) { const P = mesh.geometry.attributes.position, A = P.array, vtx = i => { const k = m - 1 - i, half = k < headN ? hw * (k / headN) : w, p = pts[i], nn = NX[i]; return [p[0] + nn[0] * half, GY[i] + dy, p[1] + nn[1] * half, p[0] - nn[0] * half, GY[i] + dy, p[1] - nn[1] * half]; };
+      let o = 0, prev = m > 1 ? vtx(0) : null; for (let i = 1; i < m; i++) { const v = vtx(i); A[o++] = prev[0]; A[o++] = prev[1]; A[o++] = prev[2]; A[o++] = prev[3]; A[o++] = prev[4]; A[o++] = prev[5]; A[o++] = v[0]; A[o++] = v[1]; A[o++] = v[2]; A[o++] = prev[3]; A[o++] = prev[4]; A[o++] = prev[5]; A[o++] = v[3]; A[o++] = v[4]; A[o++] = v[5]; A[o++] = v[0]; A[o++] = v[1]; A[o++] = v[2]; prev = v; }
+      P.needsUpdate = true; mesh.geometry.setDrawRange(0, Math.max(0, m - 1) * 6); } };
+  const api = {
+    track(id) { let near = 0; fn = () => { const U = ARM[id]; if (!U) return; let best = near, bd = 1e9; for (let i = near; i < Math.min(n, near + 30); i++) { const d = Math.hypot(pts[i][0] - U.x, pts[i][1] - U.z); if (d < bd) { bd = d; best = i; } } if (bd < 4) near = best; set(Math.max(cur, near - 6)); }; ticks.push(fn); return api; },
+    async finish(ms = 350) { const k = ticks.indexOf(fn); if (k >= 0) ticks.splice(k, 1); const c0 = cur; await tween(ms, t => set(c0 + (n - c0) * t)); set(n); },
+    async grow(ms = 1500) { await tween(ms, t => set(n * t)); set(n); },
+  };
+  return api;
+}
 function arrowF(side, nodes, text) { const n0 = scene.children.length; G.orderArrow(side, nodes, text); const objs = scene.children.slice(n0); TAGS.push(...objs); return objs; }
 function fieldLabels() {
   const put = (t, x, z, o, up = 1.2) => { const sp = textSprite(t, o); sp.position.set(x, G.Y(x, z) + up, z); scene.add(sp); };
@@ -357,26 +381,26 @@ const SH = [
   { ch: '三、長平對峙', date: '前 260 年　八月', map: 'field', st: 'd', cam: CFW, text: '秦國得知後，暗中改派白起為主將，並且嚴令軍中不得洩漏。',
     run: async () => { carts('blue'); carts('red'); await wait(1600); tag('rC', '王齕 → 白起（保密）', COL.秦, 8.2); relabel('QC', '白起　秦軍壁壘'); }, end: 'e' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'e', cam: CF0, text: '① 趙括一到任就改號令、換軍官，率主力離開壁壘，向秦軍進攻。',
-    run: async () => { carts('blue'); carts('red'); army(...ZW); kill('ZM'); army(...Z1('bC', '趙括　趙前軍')); setPos(ARM.ZA1, ND.bC[0] - 1.4, ND.bC[1] + 1.2); arrowF('blue', ['bC', 'bq', 'dv'], '出擊');
-      await march('ZA1', ['bq'], 1500); kill('ZQ'); await march('ZA1', ['dv'], 1500); army(...Z2('bC', '趙後軍')); await march('ZA2', ['bq'], 1400); }, end: 'f' },
+    run: async () => { carts('blue'); carts('red'); army(...ZW); kill('ZM'); army(...Z1('bC', '趙括　趙前軍')); setPos(ARM.ZA1, ND.bC[0] - 1.4, ND.bC[1] + 1.2); const ar = growArrow('blue', ['bC', 'bq', 'dv'], '出擊').track('ZA1');
+      await march('ZA1', ['bq'], 1500); kill('ZQ'); await march('ZA1', ['dv'], 1500); await ar.finish(); army(...Z2('bC', '趙後軍')); await march('ZA2', ['bq'], 1400); }, end: 'f' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'f', cam: CFW, text: '② 白起假裝戰敗後退。趙括一路追到秦軍壁壘前，卻攻不進去。',
     run: async () => { carts('blue'); carts('red'); tag('gp', '假裝戰敗', COL.秦); await march('QA', ['rC'], 1600); kill('QA'); army('QC', 'red', 'rC', 7, 1, '白起　秦軍壁壘', { flag: 1 }); clearTags(); await Promise.all([march('ZA1', ['gp'], 1700), march('ZA2', ['rbD'], 1700)]); await lunge('ZA1', 'rC', 1500, 0.5); tag('rC', '攻不進去', COL.秦, 8.2); await lunge('ZA1', 'rC', 1500, 0.5); }, end: 'g' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'g', cam: { az: 0.05, pol: 0.5, dist: 92, tx: 1.5, tz: -4.5 }, text: '③ 秦軍左翼二萬五千人從北面繞到趙軍背後（原文「絕趙軍之後」）。附圖畫成兩路：一路插進前軍和後軍之間，一路繞到壁壘後方。',
     run: async () => { const bc = carts('blue'); carts('red'); army(...QB); army('QN', 'red', 'rC', 2, 0, '左翼主力'); army('QM', 'red', 'rC', 2, 0, '左翼一部', { up: 2 }); setPos(ARM.QN, ND.rC[0], ND.rC[1] - 2); setPos(ARM.QM, ND.rC[0] - 1.5, ND.rC[1] - 2);
-      arrowF('red', ['rC', 'lw', 'nh', 'nw', 'ne', 'bR1'], '繞到壁壘後方'); arrowF('red', ['nw', 'xaD', 'xbD', 'xcD'], '插進前後軍之間');
+      const a1 = growArrow('red', ['rC', 'lw', 'nh', 'nw', 'ne', 'bR1'], '繞到壁壘後方').track('QN'), a2 = growArrow('red', ['nw', 'xaD', 'xbD', 'xcD'], '插進前後軍之間').track('QM');
       await Promise.all([march('QN', ['lw', 'nh', 'nw'], 1000), march('QM', ['lw', 'nh', 'nw'], 1100)]);
-      await Promise.all([march('QN', ['ne', 'bR1'], 1300), march('QM', ['xaD', 'xbD', 'xcD'], 1000)]); bc.stop(); parked('blue'); tag('xcD', '①前軍和後軍被切開', COL.秦, 9.4); tag('bR1', '②壁壘和後方被切開', COL.秦); }, end: 'h' },
+      await Promise.all([march('QN', ['ne', 'bR1'], 1300), march('QM', ['xaD', 'xbD', 'xcD'], 1000)]); await Promise.all([a1.finish(), a2.finish()]); bc.stop(); parked('blue'); tag('xcD', '①前軍和後軍被切開', COL.秦, 9.4); tag('bR1', '②壁壘和後方被切開', COL.秦); }, end: 'h' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'h', cam: CF0, text: '④ 五千騎兵從南面插進趙軍後軍和壁壘之間。原文「絕趙壁間」「趙軍分而為二，糧道絕」：糧食送不進來。',
-    run: async () => { parked('blue'); carts('red'); army('QK', 'red', 'rR2', 0, 2, '秦騎 5 千', { up: 2 }); arrowF('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '右翼 5 千騎');
-      await march('QK', ['rw', 'ds', 'bs', 'bq'], 1000); tag('bq', '③後軍和壁壘被切開', COL.秦, 9.4); }, end: 'i' },
+    run: async () => { parked('blue'); carts('red'); army('QK', 'red', 'rR2', 0, 2, '秦騎 5 千', { up: 2 }); const ar = growArrow('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '右翼 5 千騎').track('QK');
+      await march('QK', ['rw', 'ds', 'bs', 'bq'], 1000); await ar.finish(); tag('bq', '③後軍和壁壘被切開', COL.秦, 9.4); }, end: 'i' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'i', cam: CF0, text: '秦軍一共切了三刀：前軍和後軍之間、後軍和壁壘之間、壁壘和後方補給之間。這就是遊戲裡的「被孤立、糧道不通」。',
     run: async () => { parked('blue'); carts('red'); await wait(900); tag('xcD', '①前軍｜後軍', '#a01414', 9.4); await wait(1500); tag('bq', '②後軍｜壁壘', '#a01414', 9.4); await wait(1500); tag('bR1', '③壁壘｜後方補給', '#a01414', 7.8); relabel('ZA1', '趙前軍'); }, end: 'j' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八～九月', map: 'big', ph: 2, cam: { az: 0, pol: 0.5, dist: 66, tx: bx(114.3), tz: bz(35.85) }, text: '⑤ 秦王親自到河內，徵發十五歲以上的男子全部趕赴長平。趙國向東邊的齊國借糧，齊王不答應。',
     run: async () => { tagAt(113.25, 35.05, '河內：秦王徵發援軍', COL.秦, 1.8); tagAt(112.92, 35.8, '長平', '#b3261e', 2.2); const A = bigArrow([[113.25, 35.1], [113.5, 35.4], [113.45, 35.7], [113.2, 35.9]], 0xc0281e, 0.5); await A.grow(2400); await wait(1200);
       hlSet([{ pts: GEO.S.趙, col: COL.趙 }, { pts: GEO.S.齊, col: COL.齊 }]); const B = bigArrow([[114.6, 36.62], [115.3, 36.75], [116.0, 36.82]], 0x2a62c8, 0.5); tagAt(115.3, 36.95, '趙國借糧', COL.趙, 1.6); await B.grow(2200); tagAt(116.1, 36.35, '✕ 齊王不答應', '#111', 2.0); } },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八～九月', map: 'field', st: 'j', dim: ['L1', 'L2', 'R'], cam: { az: -0.04, pol: 0.55, dist: 88, tx: 3, tz: -2.5 }, text: '秦王的增援軍沿戰場東側北上，到趙軍壁壘後方和左翼主力會合，擋住趙國的救兵和糧食。',
-    run: async () => { parked('blue'); carts('red'); army('QR', 'red', 'ds', 4, 0, '秦王增援軍'); army(...ZR); arrowF('red', ['ds', 'em', 'er', 'xrD'], '秦王增援軍');
-      await march('QR', ['em', 'er', 'xrD'], 1500); await lunge('ZR', 'bR1', 1400, 0.4); tag('xrD', '擋住救兵與糧食', '#a01414', 7.6); await lunge('ZR', 'xrD', 1400, 0.4); }, end: 'k' },
+    run: async () => { parked('blue'); carts('red'); army('QR', 'red', 'ds', 4, 0, '秦王增援軍'); army(...ZR); const ar = growArrow('red', ['ds', 'em', 'er', 'xrD'], '秦王增援軍').track('QR');
+      await march('QR', ['em', 'er', 'xrD'], 1500); await ar.finish(); await lunge('ZR', 'bR1', 1400, 0.4); tag('xrD', '擋住救兵與糧食', '#a01414', 7.6); await lunge('ZR', 'xrD', 1400, 0.4); }, end: 'k' },
   { ch: '五、結局', date: '前 260 年　九月', map: 'field', st: 'k', dim: ['L1', 'L2', 'R'], cam: CF0, text: '九月，趙軍已斷糧四十六天，分成四隊輪番突圍，衝了四五次都衝不出去。',
     run: async () => { parked('blue'); carts('red'); const d = document.getElementById('sdate'); const cnt = tween(9000, k => { d.textContent = `斷糧第 ${Math.max(1, Math.round(46 * k))} 天`; });
       for (const [id, t] of [['ZA1', 'rC'], ['ZA2', 'bq'], ['ZA1', 'dv'], ['ZA2', 'dv']]) await lunge(id, t, 1900, 0.4); await cnt; } },
@@ -389,7 +413,7 @@ const SH = [
   { ch: '六、這一仗和「糧道」', date: '回頭看', map: 'field', st: 'c', cam: CF0, text: '對峙時誰也切不到誰：廉頗守在壁壘裡，背後的糧道是安全的，秦軍四個月都沒辦法。',
     run: async () => { carts('blue', 3); carts('red', 3); await wait(1200); tag('bC', '壁壘在前，糧道在後', COL.趙, 8.4); } },
   { ch: '六、這一仗和「糧道」', date: '回頭看', map: 'field', st: 'i', noArr: true, cam: { az: 0.06, pol: 0.5, dist: 92, tx: 1.5, tz: -4 }, text: '勝負在趙軍離開壁壘的那一刻：大軍一離開，身後露出空隙，秦軍三刀就把前軍、後軍、壁壘和後方的糧食全部隔開。',
-    run: async () => { parked('blue'); carts('red'); await wait(2000); arrowF('red', ['rC', 'lw', 'nh', 'nw', 'ne', 'bR1'], '左翼 2.5 萬'); arrowF('red', ['nw', 'xaD', 'xbD', 'xcD'], '左翼一部'); await wait(1500); arrowF('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '5 千騎'); } },
+    run: async () => { parked('blue'); carts('red'); await wait(1200); await growArrow('red', ['rC', 'lw', 'nh', 'nw', 'ne', 'bR1'], '左翼 2.5 萬').grow(1800); await growArrow('red', ['nw', 'xaD', 'xbD', 'xcD'], '左翼一部').grow(1000); await wait(500); await growArrow('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '5 千騎').grow(1500); } },
 ];
 // 每一段的長度：依字幕字數（每秒約 5.5 字，讓同學讀得完）
 for (const s of SH) s.dur = Math.max(6000, Math.round([...s.text].length / 6.2 * 1000) + 1300);
