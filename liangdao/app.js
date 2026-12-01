@@ -94,7 +94,8 @@ function reviewTable(fin) {
   return `<div class="scroll"><table><tr><th rowspan="2">回合</th><th colspan="3" class="tagR">紅軍</th><th colspan="3" class="tagB">藍軍</th></tr><tr><th>兵力</th><th>存糧</th><th>糧道</th><th>兵力</th><th>存糧</th><th>糧道</th></tr>
   ${fin.hist.map(h => `<tr><td>${h.turn}</td>${cell(h, 'red')}${cell(h, 'blue')}</tr>`).join('')}</table></div>`;
 }
-const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元前 260 年）</h2>
+const STORYBTN = window.LD_BUNDLED ? '' : '<div class="row" style="margin:8px 0"><button class="btn go" data-story="1">▶ 播放講解動畫（長平之戰，約 3 分鐘）</button></div>';
+const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元前 260 年）</h2>${STORYBTN}
 <p><span class="tagR">紅軍是秦軍</span>，<span class="tagB">藍軍是趙軍</span>。兩軍在長平築壘對峙。趙將廉頗堅壁不出，秦軍攻不下來；趙王嫌他怯戰，改派趙括。趙括一到就出壘進攻。</p>
 <p>秦將白起假裝敗退，把趙軍引到秦軍壁壘前，另外派出兩支奇兵：<b>二萬五千人繞到趙軍背後，五千騎兵插進趙軍與壁壘之間</b>，趙軍被切成兩段，糧道斷絕。秦王聽說趙軍糧道已斷，親自到河內，徵發十五歲以上的男子全數趕赴長平，攔截趙國的援軍與糧食。</p>
 <p>趙軍斷糧四十六天，分四隊輪番突圍都衝不出去，趙括親自率精兵搏戰，中箭身亡，趙軍投降。（《史記．白起王翦列傳》）</p>
@@ -170,7 +171,7 @@ const V3 = (() => {
   const flush = () => { if (!on || !ready || hold || !last) return; const j = JSON.stringify(last); if (j === sent) return; sent = j; post({ t: 'state', st: last }); };
   const sync = () => {
     btn.textContent = on ? '切到平面' : '切到立體'; document.body.classList.toggle('v3on', on); box.hidden = !on || !shown;
-    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=19'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
+    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=20'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
   };
   const fail = () => { if (!on) return; on = false; clearTimeout(tmr); clearTimeout(dog); if (fr) { fr.remove(); fr = null; } sync(); toast('立體地圖沒有載入成功，已改用平面地圖', '#52606d'); const f = onPlayed; onPlayed = null; f && f(false); };
   btn.onclick = () => { if (onPlayed) return toast('演出中，等這一回合播完再切換', '#52606d'); on = !on; try { localStorage.setItem('ld:view', on ? '3d' : '2d'); } catch (e) { } sent = ''; sync(); flush(); };
@@ -190,6 +191,12 @@ const V3 = (() => {
       return new Promise(res => { onStep = cap; onPlayed = ok => { onStep = null; ctl._res = null; res(ok); }; ctl._res = () => post({ t: ctl.stop ? 'skip' : 'next' }); clearTimeout(dog); dog = setTimeout(fail, 30000); post({ t: 'play', label, steps, before, after }); }); },
   };
 })();
+// 講解動畫：蓋滿整個畫面的內嵌框，右上角可關閉
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-story]')) return; stopPlayback();
+  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe src="scene.html?story=1&v=20" title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>';
+  document.body.appendChild(ov); ov.querySelector('#storyx').onclick = () => ov.remove();
+});
 function renderMap(o) { mapbox.innerHTML = o ? boardSvg(o) : ''; V3.push(o); }
 const playedKey = `liangdao:played:${room}:${role}`;
 const getPlayed = () => { try { return sessionStorage.getItem(playedKey) || ''; } catch (e) { return getPlayed._v || ''; } };
@@ -260,7 +267,7 @@ if (role === 'ref') {
           <button class="btn go" data-a="reveal" ${g.revealed ? 'disabled' : ''}>${g.revealed ? '已揭曉戰役' : '揭曉這是哪一場戰役'}</button>
           <button class="btn" data-a="replay">重播最後一回合</button>
           <button class="btn danger" data-a="restart">${arm === 'restart' ? '再按一次確定重新開始' : '重新開始一局'}</button></div>
-          <p class="sub">按「揭曉」後，學生手機與投影幕會出現戰役說明。</p></div>`
+          <p class="sub">按「揭曉」後，學生手機與投影幕會出現戰役說明。</p>${g.revealed ? STORYBTN : ''}</div>`
       : `<div class="card"><h2>第 ${g.turn} 回合：等雙方下令</h2>
           <div class="cols" style="grid-template-columns:1fr 1fr">${sub('red')}${sub('blue')}</div>
           <div class="row" style="margin-top:12px">

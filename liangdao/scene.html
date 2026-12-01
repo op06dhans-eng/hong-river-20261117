@@ -85,8 +85,8 @@ const STYLES = [
 
 const q = new URLSearchParams(location.search);
 const POV = ['red', 'blue'].includes(q.get('pov')) ? q.get('pov') : '', HIDE = POV === 'red' ? 'b' : POV === 'blue' ? 'r' : '';
-const VH = () => Math.max(2, innerHeight - (GAME ? 34 : 0)), LS = q.get('game') ? Math.max(1, Math.min(1.65, 640 / innerWidth)) : 1;
-const GAME = !!q.get('game'), TEXB = {}; let RK = null, FOGON = !!POV, MYSIDE = POV || '', API = null, LAST = null;
+const VH = () => Math.max(2, innerHeight - (GAME && !q.get('story') ? 34 : 0)), LS = (q.get('game') || q.get('story')) ? Math.max(1, Math.min(1.65, 640 / innerWidth)) : 1;
+const GAME = !!q.get('game') || !!q.get('story'), TEXB = {}; let RK = null, FOGON = !!POV, MYSIDE = POV || '', API = null, LAST = null;
 const hidRoad = (a, b) => (RK ? !(RK.has(a.endsWith('D') ? b : a) && RK.has(b.endsWith('C') ? a : b)) : !!(HIDE && a[0] === HIDE));   // 這一段糧道要不要藏起來（畫成一般小路）
 const ANIM = !!q.get('demo') && POV === 'red';
 const DEMO = ANIM ? [['red', 'rC', 3, 0, { flag: true }], ['red', 'gp', 3, 0, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]] : [['red', 'rC', 6, 0, { flag: true }], ['red', 'nh', 0, 2, {}], ['red', 'rR2', 2, 0, { dug: true, dx: 1.3 }], ['blue', 'bC', 5, 0, { flag: true }], ['blue', 'bs', 1, 2, {}], ['blue', 'bR1', 2, 0, { dug: true, dx: -1.3 }]];   // 示範用的部隊
@@ -350,6 +350,7 @@ function build(idx) {
           else if (x.k === 'supply') { const camp = x.side === 'red' ? 'rC' : 'bC'; if (x.open) tmp.push(note(camp, '糧車進本陣', '#1d7a46', 8.2)); else if (ND[x.at]) tmp.push(note(x.at, x.starve ? `斷糧第 ${x.starve} 回合` : `糧車被攔下，存糧剩 ${x.stock}`, '#a01414', 8.6)); } }
         frame(); if (!skip) await sleep(1400 + Math.min(2800, String(st.t).length * 36)); for (const o of tmp) scrap(o); }
       capEl.innerHTML = ''; busy = false; apply(pend || m.after); pend = null; parent.postMessage({ ld: 1, t: 'played' }, '*'); };
+    window.GX = { squad, orderArrow, cart, depot, pillSprite, note, place, scrap, Y };
     API = { state: st => { if (busy) pend = st; else apply(st); }, play, skip: () => { skip = true; }, next: () => { nxt = true; } };
     if (LAST) apply(LAST);
   }
@@ -406,7 +407,8 @@ if (q.get('figs')) cam = { az: 0.05, pol: 1.32, dist: 11.5, tx: 0.6, ty: 1.35, t
 for (const k of ['az', 'pol', 'dist', 'tx', 'tz']) if (q.get(k)) cam[k] = +q.get(k);
 build(q.get('s') ? Math.max(0, Math.min(STYLES.length - 1, +q.get('s') - 1)) : GAME ? (() => { try { const v = localStorage.getItem('ld3dstyle'); return v == null ? 2 : +v; } catch (e) { return 2; } })() : 4);
 window.READY = true;
-if (GAME) { document.body.classList.add('game'); parent.postMessage({ ld: 1, t: 'ready' }, '*'); }
+if (GAME) { document.body.classList.add('game'); if (!q.get('story')) parent.postMessage({ ld: 1, t: 'ready' }, '*'); }
+if (q.get('story')) { const sc = document.createElement('script'); sc.src = 'story.js?v=1'; document.body.appendChild(sc); }
 </script>
 </body>
 </html>
