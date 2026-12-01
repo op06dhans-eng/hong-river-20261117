@@ -85,7 +85,7 @@ const STYLES = [
 
 const q = new URLSearchParams(location.search);
 const POV = ['red', 'blue'].includes(q.get('pov')) ? q.get('pov') : '', HIDE = POV === 'red' ? 'b' : POV === 'blue' ? 'r' : '';
-const VH = () => Math.max(2, innerHeight - (GAME && !q.get('story') ? 34 : 0)), LS = (q.get('game') || q.get('story')) ? Math.max(1, Math.min(1.65, 640 / innerWidth)) : 1;
+const VH = () => Math.max(2, innerHeight - (window.SVH || 0) - (GAME && !q.get('story') ? 34 : 0)), LS = (q.get('game') || q.get('story')) ? Math.max(1, Math.min(1.65, 640 / innerWidth)) : 1;
 const GAME = !!q.get('game') || !!q.get('story'), TEXB = {}; let RK = null, FOGON = !!POV, MYSIDE = POV || '', API = null, LAST = null;
 const hidRoad = (a, b) => (RK ? !(RK.has(a.endsWith('D') ? b : a) && RK.has(b.endsWith('C') ? a : b)) : !!(HIDE && a[0] === HIDE));   // 這一段糧道要不要藏起來（畫成一般小路）
 const ANIM = !!q.get('demo') && POV === 'red';
@@ -229,7 +229,7 @@ function build(idx) {
   function squad(side, node, ni, nc, o = {}) {
     const SC = GAME ? 1.45 : 1, sq0 = scene.children.length; const [cx, cz] = ND[node], rot = side === 'red' ? Math.PI : 0, per = GAME ? 1 : 2, n = ni * per, cols = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(n * 1.6)))); let k = 0;
     for (let i = 0; i < n; i++, k++) soldier(side, cx + (o.dx || 0) + ((k % cols) - (cols - 1) / 2) * 0.62 * SC, cz + (o.dz || 0) + (Math.floor(k / cols) - 0.5) * 0.7 * SC * (side === 'red' ? 1 : -1), rot);
-    for (let i = 0; i < nc * per; i++) rider(side, cx + (o.dx || 0) + (i - (nc * per - 1) / 2) * 1.15 * SC, cz + (o.dz || 0) + (o.cz != null ? o.cz : (ni ? 1.5 * SC : 0)) * (side === 'red' ? -1 : 1), side === 'red' ? Math.PI / 2 : -Math.PI / 2);
+    for (let i = 0; i < nc * per; i++) rider(side, cx + (o.dx || 0), cz + (o.dz || 0) + (o.cz != null ? o.cz : (ni ? 1.5 * SC : 0)) * (side === 'red' ? -1 : 1) + (i - (nc * per - 1) / 2) * 0.95 * SC, side === 'red' ? 0 : Math.PI);
     if (GAME) for (const ob of scene.children.slice(sq0)) if (ob.isGroup) ob.scale.setScalar(1.3 * SC);
     if (o.dug) for (let a = 0; a < 20; a++) { const an = a / 20 * 6.283, r = GAME ? 2.5 : 1.75; if (Math.abs(Math.sin(an)) < 0.2 && Math.cos(an) * (side === 'red' ? -1 : 1) > 0) continue; put(cyl(0.07, 0.09, 0.8, M.wood, 6), cx + Math.sin(an) * r, Y(cx, cz) + 0.4, cz + Math.cos(an) * r); }
     if (S.symbols || o.flag !== false) { const fx = cx + (o.dx || 0) + 1.2, fz = cz + (o.dz || 0), y = Y(fx, fz); put(cyl(0.035, 0.035, 2.6, M.wood, 6), fx, y + 1.3, fz);
@@ -251,7 +251,14 @@ function build(idx) {
     const tw = side === 'red' ? -1 : 1; for (const s of [-1, 1]) { put(cyl(0.12, 0.14, 1.9, pm, 6), cx + s * 0.6, y + 0.95, cz + tw * d); } const lin = put(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.2), pm), cx, y + 1.9, cz + tw * d);
   }
   function depot(node) { const [x, z] = ND[node], y = Y(x, z); for (const dx of [-1.5, 0, 1.5]) { put(cyl(0.6, 0.6, 0.9, M.sack, 12), x + dx, y + 0.45, z + 1.2 * Math.sign(z)); put(new THREE.Mesh(new THREE.ConeGeometry(0.78, 0.6, 12), M.wood), x + dx, y + 1.2, z + 1.2 * Math.sign(z)); } }
-  function cart(x, z, rot) { const G = new THREE.Group(); put(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.6), M.wood), 0, 0.42, 0, G); for (const s of [-1, 1]) { const w = put(cyl(0.3, 0.3, 0.07, M.trim, 14), 0, 0.3, s * 0.36, G); w.rotation.x = Math.PI / 2; } for (const dx of [-0.25, 0.25]) put(new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), M.sack), dx, 0.72, 0, G); put(cyl(0.03, 0.03, 0.9, M.wood, 5), 0.85, 0.42, 0, G).rotation.z = Math.PI / 2;
+  function cart(x, z, rot) { const G = new THREE.Group(); put(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.6), M.wood), 0, 0.42, 0, G); for (const s of [-1, 1]) { const w = put(cyl(0.3, 0.3, 0.07, M.trim, 14), 0, 0.3, s * 0.36, G); w.rotation.x = Math.PI / 2; } for (const dx of [-0.25, 0.25]) put(new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), M.sack), dx, 0.72, 0, G); for (const sz of [-0.2, 0.2]) put(cyl(0.025, 0.025, 1.3, M.wood, 5), 1.05, 0.5, sz, G).rotation.z = Math.PI / 2 - 0.06;
+    if (!S.standee) { const Hs = new THREE.Group(), hm = A.horse[hk++ % A.horse.length];
+      const body = part(new THREE.LatheGeometry([[0, 0], [0.2, 0.04], [0.31, 0.24], [0.3, 0.55], [0.26, 0.85], [0.31, 1.12], [0.25, 1.34], [0, 1.42]].map(p => new THREE.Vector2(p[0], p[1])), 12), hm, 0.71, 1.0, 0, Hs, 0, 0, Math.PI / 2); body.scale.z = 0.82;
+      part(C(0.12, 0.22, 0.72, 10), hm, 0.78, 1.42, 0, Hs, 0, 0, -0.62); part(C(0.075, 0.125, 0.44, 8), hm, 1.1, 1.66, 0, Hs, 0, 0, -1.95); part(C(0.06, 0.075, 0.12, 8), A.dark, 1.3, 1.58, 0, Hs, 0, 0, -1.95);
+      for (const sz of [-0.065, 0.065]) part(new THREE.ConeGeometry(0.035, 0.12, 6), hm, 0.93, 1.88, sz, Hs);
+      part(new THREE.BoxGeometry(0.62, 0.17, 0.045), A.dark, 0.66, 1.56, 0, Hs, 0, 0, 0.95); part(C(0.065, 0.025, 0.66, 8), A.dark, -0.81, 0.94, 0, Hs, 0, 0, -0.35);
+      for (const [lx, lz] of [[0.5, 0.17], [0.48, -0.17], [-0.52, 0.17], [-0.56, -0.17]]) part(C(0.085, 0.06, 0.98, 6), hm, lx, 0.49, lz, Hs);
+      Hs.position.set(2.0, 0, 0); Hs.scale.setScalar(0.72); G.add(Hs); }
     G.position.set(x, Y(x, z), z); G.rotation.y = rot; G.scale.setScalar(1.3); scene.add(G); }
   function trees() { const tm = S.tree.map(c => mat({ ...S.terrain, type: S.terrain.type === 'phong' ? 'phong' : S.unit('red').type, shininess: 40, specular: 0x554422, color: c, flat: S.flat })); let n = 0;
     for (let k = 0; k < 4200 && n < (GAME ? 210 : 330); k++) { const x = (rnd() - 0.5) * (WX - 2), z = (rnd() - 0.5) * (WZ - 2), h = H(x, z); if (h < 0.9 || h > 5.2) continue; let near = 9; for (const q in ND) near = Math.min(near, Math.hypot(x - ND[q][0], z - ND[q][1])); if (near < 3.5) continue; let off = 9; for (const [a, b] of [...ROADS, ...TRAILS]) { const [x1, z1] = ND[a], [x2, z2] = ND[b], t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / ((x2 - x1) ** 2 + (z2 - z1) ** 2))); off = Math.min(off, Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t)); } if (off < 1.3) continue; const s = 0.55 + rnd() * 0.5, y = S.quant ? Math.round(h / S.quant) * S.quant : h;
@@ -408,7 +415,7 @@ for (const k of ['az', 'pol', 'dist', 'tx', 'tz']) if (q.get(k)) cam[k] = +q.get
 build(q.get('s') ? Math.max(0, Math.min(STYLES.length - 1, +q.get('s') - 1)) : GAME ? (() => { try { const v = localStorage.getItem('ld3dstyle'); return v == null ? 2 : +v; } catch (e) { return 2; } })() : 4);
 window.READY = true;
 if (GAME) { document.body.classList.add('game'); if (!q.get('story')) parent.postMessage({ ld: 1, t: 'ready' }, '*'); }
-if (q.get('story')) { const sc = document.createElement('script'); sc.src = 'story.js?v=1'; document.body.appendChild(sc); }
+if (q.get('story')) { const sc = document.createElement('script'); sc.src = 'story.js?v=2'; document.body.appendChild(sc); }
 </script>
 </body>
 </html>

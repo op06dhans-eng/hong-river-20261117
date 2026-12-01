@@ -36,33 +36,41 @@ const MTS = [
   [[[111.8, 34.05], [112.7, 33.65]], 1.2, 0.22],   // 伏牛山
   [[[112.8, 39.35], [114.6, 39.65]], 1.2, 0.25],   // 恆山
 ];
+const vh = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return (vh(i, j) * (1 - u) + vh(i + 1, j) * u) * (1 - v) + (vh(i, j + 1) * (1 - u) + vh(i + 1, j + 1) * u) * v; };
+const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.03, y * 2.03) * 0.25 + vn(x * 4.1, y * 4.1) * 0.15 + vn(x * 8.3, y * 8.3) * 0.1;
+const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function HB(lon, lat) {
-  let h = 0.38 + 0.12 * Math.sin(lon * 3.1) * Math.cos(lat * 2.7), ridge = 0;
-  if (lon > 114.1) h -= Math.min(0.3, (lon - 114.1) * 0.3);
-  for (const [L, a, s] of MTS) ridge += a * g2(dline(lon, lat, L), s);
-  const e = ((lon - 112.85) / 0.95) ** 2 + ((lat - 36.3) / 1.05) ** 2; h += 0.95 * (1 - Math.min(1, Math.max(0, (e - 0.55) / 0.6)));   // 上黨高地
-  h = Math.max(h, 0.12) + ridge * 0.8 * (1 + 0.06 * Math.sin(lon * 9 + lat * 4));
-  for (const n in GEO.R) { const d = dline(lon, lat, GEO.R[n]), w = n === '黃河' ? 0.07 : 0.045; h -= (h - 0.06) * 0.85 * g2(d, w); }
+  // 平原：太行山以東、黃河以南的東半部、渭河谷地
+  const plain = Math.max(sm(114.0, 114.6, lon) * (1 - sm(39.2, 39.8, lat)), sm(113.3, 113.9, lon) * (1 - sm(34.9, 35.3, lat)), (1 - sm(0.15, 0.45, Math.abs(lat - 34.45))) * (1 - sm(109.6, 110.3, lon)));
+  const n = fbm(lon * 1.7 + 3, lat * 1.7 + 7);
+  let h = 0.3 + (1 - plain) * (0.25 + 0.75 * n * n) ;
+  let ridge = 0; for (const [L, amp, s] of MTS) ridge += amp * g2(dline(lon, lat, L), s * 1.15);
+  h += ridge * (0.55 + 0.75 * fbm(lon * 3.4, lat * 3.4));
+  const e = ((lon - 112.85) / 0.95) ** 2 + ((lat - 36.3) / 1.05) ** 2; h += 0.55 * (1 - sm(0.5, 1.2, e)) * (0.7 + 0.6 * n);   // 上黨高地
+  for (const r in GEO.R) { const d = dline(lon, lat, GEO.R[r]), w = r === '黃河' ? 0.11 : 0.07; h -= (h - 0.12) * 0.8 * g2(d, w); }
   return h;
 }
-const BY = (lon, lat) => Math.max(HB(lon, lat), 0) + 0.02;
+const BY = (lon, lat) => HB(lon, lat) + 0.02;
 const COL = { 秦: '#b8433a', 趙: '#2f5d9e', 韓: '#d58a24', 魏: '#5f8a3a', 楚: '#8a5a8a', 齊: '#3f8aa0', 燕: '#5a9a7a' };
 const CORR = [[112.4, 35.7], [113.3, 35.2], [113.6, 35.2], [113.6, 34.95], [112.0, 34.95], [112.05, 35.35]];   // 南陽、野王一帶（韓本土與上黨之間的走廊）
 const TAIHANG_ROAD = [[112.95, 35.1], [112.9, 35.3], [112.85, 35.5]];
 const CITY = [['咸陽', 108.75, 34.35, 1], ['邯鄲', 114.5, 36.6, 1], ['新鄭', 113.7, 34.4, 1], ['大梁', 114.35, 34.8, 1], ['洛陽', 112.45, 34.68, 0], ['野王', 112.95, 35.1, 0], ['懷', 113.38, 35.08, 0], ['上黨城', 112.85, 35.5, 0], ['晉陽', 112.55, 37.85, 0], ['安邑', 111.2, 35.15, 0], ['閼與', 113.55, 37.3, 0]];
-const TW = 1200, TH = Math.round(TW * BH / BW), bcv = document.createElement('canvas'); bcv.width = TW; bcv.height = TH;
+const TW = 1024, TH = Math.round(TW * BH / BW), bcv = document.createElement('canvas'); bcv.width = TW; bcv.height = TH;
 const bctx = bcv.getContext('2d'), tl = lon => (lon - LON0) / (LON1 - LON0) * TW, tt = lat => (LAT1 - lat) / (LAT1 - LAT0) * TH;
 let BASEIMG = null, PHASE = -1;
 function baseImage() {
   const img = bctx.createImageData(TW, TH), hh = new Float32Array(TW * TH);
   for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) hh[j * TW + i] = HB(LON0 + (i + 0.5) / TW * (LON1 - LON0), LAT1 - (j + 0.5) / TH * (LAT1 - LAT0));
-  const px = (LON1 - LON0) * K / TW;
+  const px = (LON1 - LON0) * K / TW, mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
-    const k = j * TW + i, h = hh[k], hr = hh[j * TW + Math.min(TW - 1, i + 1)], hd = hh[Math.min(TH - 1, j + 1) * TW + i];
-    const sh = Math.max(0.6, Math.min(1.3, 0.97 + ((hr - h) * 0.8 + (hd - h) * 0.55) / px * 0.5)), n = (Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
-    let c = h > 1.2 ? [168, 146, 104] : h < 0.25 ? [176, 168, 112] : [182, 162, 104]; if (h > 2) c = [150, 132, 102];
-    if (h < -0.02) c = [92, 132, 150];
-    img.data[k * 4] = c[0] * sh + n * 8; img.data[k * 4 + 1] = c[1] * sh + n * 7; img.data[k * 4 + 2] = c[2] * sh + n * 6; img.data[k * 4 + 3] = 255;
+    const k = j * TW + i, h = hh[k], hr = hh[j * TW + Math.min(TW - 1, i + 1)], hd = hh[Math.min(TH - 1, j + 1) * TW + i], slope = Math.hypot(hr - h, hd - h) / px;
+    const sh = Math.max(0.62, Math.min(1.3, 0.96 + ((hr - h) * 0.9 + (hd - h) * 0.6) / px * 0.55)), lon = LON0 + i / TW * (LON1 - LON0), lat = LAT1 - j / TH * (LAT1 - LAT0), n = fbm(lon * 9, lat * 9);
+    let c = mix([182, 164, 104], [160, 150, 92], n);                 // 黃土與乾草
+    if (h < 0.5) c = mix(c, [176, 172, 116], 0.5);                     // 平原的田
+    c = mix(c, [200, 170, 118], Math.min(1, slope * 1.6));            // 陡坡露出黃土
+    if (h > 1.6) c = mix(c, [146, 128, 100], Math.min(1, (h - 1.6) / 1.2));   // 高山偏灰褐
+    img.data[k * 4] = c[0] * sh; img.data[k * 4 + 1] = c[1] * sh; img.data[k * 4 + 2] = c[2] * sh; img.data[k * 4 + 3] = 255;
   }
   return img;
 }
@@ -71,16 +79,19 @@ const line = (c, pts) => { c.beginPath(); pts.forEach(([a, b], i) => (i ? c.line
 function hatch(c, pts, col) { c.save(); poly(c, pts); c.clip(); c.strokeStyle = col; c.lineWidth = 7; for (let x = -TH; x < TW; x += 22) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + TH, TH); c.stroke(); } c.restore(); }
 function paintBig(ph) {   // ph 0：切斷前；1：南陽、野王歸秦；2：韓上黨歸趙
   if (ph === PHASE) return; PHASE = ph; const c = bctx;
-  c.putImageData(BASEIMG, 0, 0); c.globalAlpha = 0.36;
+  c.putImageData(BASEIMG, 0, 0); c.globalAlpha = 0.16;
   for (const n in GEO.S) { c.fillStyle = COL[n]; poly(c, GEO.S[n]); if (n === '秦' && ph === 0) { CORR.forEach(([x, y], i) => (i ? c.lineTo(tl(x), tt(y)) : c.moveTo(tl(x), tt(y)))); c.closePath(); c.fill('evenodd'); } else c.fill(); }
   if (ph === 0) { c.fillStyle = COL.韓; poly(c, CORR); c.fill(); }
-  c.globalAlpha = 0.36; c.fillStyle = ph >= 2 ? COL.趙 : COL.韓; poly(c, GEO.SD); c.fill();
-  if (ph >= 2) { c.globalAlpha = 0.5; hatch(c, GEO.SD, COL.韓); }
-  c.globalAlpha = 1;
-  // 疆界、走廊與上黨的邊
-  c.strokeStyle = 'rgba(70,45,20,.75)'; c.lineWidth = 2.4; c.setLineDash([]); for (const n in GEO.S) { poly(c, GEO.S[n]); c.stroke(); }
-  c.strokeStyle = 'rgba(70,45,20,.75)'; poly(c, CORR); c.stroke(); poly(c, GEO.SD); c.stroke();
-  for (const n in GEO.R) { c.strokeStyle = '#4f86a6'; c.lineWidth = n === '黃河' ? 6 : 3; c.lineJoin = 'round'; c.lineCap = 'round'; line(c, GEO.R[n]); c.stroke(); }
+  c.fillStyle = ph >= 2 ? COL.趙 : COL.韓; poly(c, GEO.SD); c.fill();
+  if (ph >= 2) { c.globalAlpha = 0.28; hatch(c, GEO.SD, COL.韓); }
+  c.globalAlpha = 1; c.lineJoin = 'round'; c.lineCap = 'round';
+  // 河流：水面（深藍邊、淺藍心）
+  for (const n in GEO.R) { const w = n === '黃河' ? 9 : 5; c.strokeStyle = '#3f6f86'; c.lineWidth = w + 3; line(c, GEO.R[n]); c.stroke(); c.strokeStyle = '#6fa3bb'; c.lineWidth = w; line(c, GEO.R[n]); c.stroke(); }
+  // 國界：深色底線＋該國顏色（走廊與韓上黨的邊界依當時歸屬）
+  const owner = { CORR: ph >= 1 ? '秦' : '韓', SD: ph >= 2 ? '趙' : '韓' };
+  const border = (pts, col) => { c.setLineDash([]); c.strokeStyle = 'rgba(40,28,16,.75)'; c.lineWidth = 6; poly(c, pts); c.stroke(); c.strokeStyle = col; c.lineWidth = 3.2; c.setLineDash([12, 6]); poly(c, pts); c.stroke(); c.setLineDash([]); };
+  for (const n in GEO.S) border(GEO.S[n], COL[n]);
+  border(CORR, COL[owner.CORR]); border(GEO.SD, COL[owner.SD]);
   // 太行道
   c.setLineDash([10, 8]); c.strokeStyle = '#4a3420'; c.lineWidth = 5; line(c, TAIHANG_ROAD); c.stroke(); c.setLineDash([]);
   if (ph >= 1) { const x = tl(112.9), y = tt(35.3); c.strokeStyle = '#111'; c.lineWidth = 7; c.beginPath(); c.moveTo(x - 16, y - 12); c.lineTo(x + 16, y + 12); c.moveTo(x - 16, y + 12); c.lineTo(x + 16, y - 12); c.stroke(); }
@@ -101,12 +112,21 @@ const at = (sp, lon, lat, up = 0.9) => { sp.position.set(bx(lon), BY(lon, lat) +
 function buildBig() {
   BASEIMG = baseImage(); BT = new THREE.CanvasTexture(bcv); BT.anisotropy = 4; paintBig(0);
   const g = new THREE.PlaneGeometry(BW, BH, 240, Math.round(240 * BH / BW)); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, Math.max(HB(112.6 + p.getX(i) / K, 36.4 - p.getZ(i) / K), -0.05));
+  for (let i = 0; i < p.count; i++) p.setY(i, HB(112.6 + p.getX(i) / K, 36.4 - p.getZ(i) / K));
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: BT })); m.position.set(OX, 0, 0); scene.add(m);
   HLC = document.createElement('canvas'); HLC.width = 600; HLC.height = Math.round(600 * TH / TW); HLT = new THREE.CanvasTexture(HLC);
   const hm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: HLT, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); hm.position.set(OX, 0.03, 0); hm.renderOrder = 2; scene.add(hm);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(BW, 3, BH), new THREE.MeshLambertMaterial({ color: 0x9c8256 })); base.position.set(OX, -1.55, 0); scene.add(base);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(BW, 3, BH), new THREE.MeshLambertMaterial({ color: 0x8a6e48 })); base.position.set(OX, -1.4, 0); scene.add(base);
+  // 樹林：只長在丘陵與山坡，離河遠一點
+  const cone = new THREE.ConeGeometry(0.2, 0.62, 6); cone.translate(0, 0.31, 0); const cols = [0xa8702c, 0x7e8a3e, 0xc49a3a, 0x6b7a38], IM = cols.map(c => new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ color: c }), 260)), cnt = cols.map(() => 0), mx = new THREE.Matrix4();
+  for (let k = 0; k < 9000; k++) { const lon = LON0 + 0.1 + Math.random() * (LON1 - LON0 - 0.2), lat = LAT0 + 0.1 + Math.random() * (LAT1 - LAT0 - 0.2), h = HB(lon, lat); if (h < 0.75 || h > 2.6 || fbm(lon * 2.6, lat * 2.6) < 0.5) continue;
+    let near = 9; for (const r in GEO.R) near = Math.min(near, dline(lon, lat, GEO.R[r])); if (near < 0.15) continue;
+    const t = k % cols.length; if (cnt[t] >= 260) continue; const s = 0.7 + Math.random() * 0.6; mx.makeScale(s, s, s); mx.setPosition(bx(lon), h, bz(lat)); IM[t].setMatrixAt(cnt[t]++, mx); }
+  IM.forEach((m, t) => { m.count = cnt[t]; m.instanceMatrix.needsUpdate = true; scene.add(m); });
+  // 國都：小城牆
+  for (const [n, a, b, cap] of CITY) { if (!cap) continue; const y = BY(a, b), wall = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.32, 0.9), new THREE.MeshLambertMaterial({ color: 0x9a8466 })); wall.position.set(bx(a), y + 0.16, bz(b)); scene.add(wall);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.4, 4), new THREE.MeshLambertMaterial({ color: 0x8c2f24 })); roof.position.set(bx(a), y + 0.52, bz(b)); roof.rotation.y = Math.PI / 4; scene.add(roof); }
   for (const [n, a, b, sc] of [['秦', 109.7, 35.5, 1.9], ['趙', 113.3, 38.7, 1.9], ['魏', 115.3, 35.45, 1.6], ['韓', 113.0, 34.42, 1.5], ['楚', 114.9, 33.55, 1.4], ['齊', 116.2, 36.7, 1.3]]) at(textSprite(n, { scale: sc, size: 60, color: COL[n] }), a, b, 1.2);
   for (const [n, a, b] of [['韓上黨', 112.6, 36.15], ['趙上黨', 112.55, 37.05], ['太行山', 114.35, 37.7], ['黃河', 111.0, 34.68], ['南陽、野王', 112.0, 35.32]]) at(textSprite(n, { scale: 0.8, size: 44, color: n === '黃河' ? '#2f6f98' : n === '太行山' ? '#6b4a2a' : '#3a2f2a' }), a, b, 1.0);
   for (const [n, a, b] of CITY) at(textSprite(n, { scale: 0.62, size: 40 }), a, b + 0.13, 0.7);
@@ -169,7 +189,7 @@ F.d = F.c.map(a => (a[0] === 'ZM' ? ['ZM', 'blue', 'bC', 6, 1, '趙括　趙軍�
 F.e = F.d.map(a => (a[0] === 'QC' ? ['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }] : a));
 F.f = [['QA', 'red', 'gp', 3, 0, '秦軍'], ['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }], ['ZA', 'blue', 'dv', 8, 1, '趙括　趙軍主力', { flag: 1 }], ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘（留守）']];
 F.g = [['QC', 'red', 'rC', 7, 1, '白起　秦軍壁壘', { flag: 1 }], ['ZA', 'blue', 'gp', 8, 1, '趙括　趙軍主力', { flag: 1 }], ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘（留守）']];
-F.h = [['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }], ['QN', 'red', 'ne', 3, 0, '秦軍奇兵 2.5 萬'], ['ZA', 'blue', 'gp', 8, 1, '趙括　趙軍主力', { flag: 1 }], ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘（留守）']];
+F.h = [['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }], ['QN', 'red', 'dv', 3, 0, '秦軍奇兵 2.5 萬'], ['ZA', 'blue', 'gp', 8, 1, '趙括　趙軍主力', { flag: 1 }], ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘（留守）']];
 F.i = [...F.h, ['QK', 'red', 'bq', 0, 2, '秦騎 5 千']];
 F.j = F.i.map(a => (a[0] === 'ZA' ? ['ZA', 'blue', 'gp', 8, 1, '趙軍主力（被孤立）', { flag: 1 }] : a));
 F.k = [...F.j, ['QR', 'red', 'rR2', 3, 0, '河內援軍'], ['ZR', 'blue', 'bR1', 2, 0, '趙國救兵']];
@@ -216,9 +236,9 @@ const SH = [
       await march('ZA', ['bq'], 1700); kill('ZQ'); await march('ZA', ['dv'], 1700); }, end: 'f' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'f', cam: CFW, text: '② 白起假裝戰敗後退。趙括一路追到秦軍壁壘前，卻攻不進去。',
     run: async () => { carts('blue'); carts('red'); tag('gp', '假裝戰敗', COL.秦); await march('QA', ['rC'], 1600); kill('QA'); army('QC', 'red', 'rC', 7, 1, '白起　秦軍壁壘', { flag: 1 }); clearTags(); await march('ZA', ['gp'], 1700); await lunge('ZA', 'rC', 1500, 0.5); tag('rC', '攻不進去', COL.秦, 8.2); await lunge('ZA', 'rC', 1500, 0.5); }, end: 'g' },
-  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'g', cam: CFN, text: '③ 秦軍左翼二萬五千人，從北面繞到趙軍背後。',
-    run: async () => { carts('blue'); carts('red'); army('QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }); army('QN', 'red', 'rC', 3, 0, '秦軍奇兵 2.5 萬'); setPos(ARM.QN, ND.rC[0], ND.rC[1] - 2); arrowF('red', ['rC', 'lw', 'nh', 'nw', 'ne'], '左翼');
-      await march('QN', ['lw', 'nh', 'nw', 'ne'], 1150); tag('ne', '繞到趙軍背後', COL.秦); }, end: 'h' },
+  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'g', cam: CFN, text: '③ 秦軍左翼二萬五千人從北面繞到趙軍背後。原文「絕趙軍之後」：堵住趙軍主力的退路。',
+    run: async () => { carts('blue'); carts('red'); army('QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }); army('QN', 'red', 'rC', 3, 0, '秦軍奇兵 2.5 萬'); setPos(ARM.QN, ND.rC[0], ND.rC[1] - 2); arrowF('red', ['rC', 'lw', 'nh', 'nw', 'ne', 'bq', 'dv'], '左翼 2.5 萬');
+      await march('QN', ['lw', 'nh', 'nw', 'ne', 'bq', 'dv'], 950); tag('dv', '堵住趙軍退路', COL.秦); }, end: 'h' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'h', cam: CF0, text: '④ 五千騎兵從南面插進趙軍和壁壘之間。原文「趙軍分而為二，糧道絕」：趙軍被切成兩段，糧食送不進來。',
     run: async () => { carts('blue'); carts('red'); army('QK', 'red', 'rR2', 0, 2, '秦騎 5 千'); arrowF('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '右翼騎兵');
       await march('QK', ['rw', 'ds', 'bs', 'bq'], 1000); tag('bq', '趙軍被切成兩段', COL.秦, 7.6); }, end: 'i' },
@@ -254,13 +274,13 @@ ui.innerHTML = `<div id="sfade"></div><div id="shead"><span id="sch"></span><spa
 <p class="sm">資料：《中國歷代戰爭史》第三卷第十三章第六節（頁 199–203，附圖六十四、六十五）；《史記‧白起王翦列傳》。地圖都是示意圖。</p><button data-s="again">↺ 從頭再看一次</button></div></div>`;
 document.body.appendChild(ui);
 const st = document.createElement('style'); st.textContent = `
-body.story #gbar{display:none} body.story #c{height:100%!important} body.story #cap{display:none}
+body.story #gbar{display:none} body.story #c{height:calc(100% - var(--svh,0px))!important} body.story #ov{height:calc(100% - var(--svh,0px))} body.story #cap{display:none}
 #story{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#fff}
 #sfade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s}
 #shead{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
 #shead span{background:#0b1015d9;border-radius:10px;padding:6px 12px;font-weight:800;font-size:clamp(14px,1.7vw,22px)} #shead span:empty{display:none} #sdate{color:#f0c96a}
-#sbot{position:fixed;left:0;right:0;bottom:0;padding:0 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000a 30%)}
-#scap{max-width:1180px;margin:0 auto 8px;background:#0b1015e6;border:2px solid #f0c96a;border-radius:12px;padding:12px 18px;font-size:clamp(17px,2.35vw,32px);line-height:1.5;font-weight:600;min-height:2.6em}
+#sbot{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b1015;border-top:2px solid #f0c96a}
+#scap{max-width:1180px;margin:0 auto 8px;background:transparent;padding:2px 8px;font-size:clamp(17px,2.35vw,32px);line-height:1.5;font-weight:600;min-height:2.6em}
 #sctl{max-width:1180px;margin:0 auto;display:flex;gap:8px;align-items:center}
 #sctl button{flex:0 0 auto;min-width:46px;padding:6px 10px;border-radius:9px;border:1px solid #fff;background:#0b1015cc;color:#fff;font-size:18px}
 #sbar{flex:1;display:flex;gap:3px;height:14px;cursor:pointer} #sbar i{display:block;height:100%;background:#ffffff40;border-radius:3px;position:relative;overflow:hidden} #sbar i b{position:absolute;inset:0;width:0;background:#f0c96a}
@@ -271,6 +291,10 @@ body.story #gbar{display:none} body.story #c{height:100%!important} body.story #
 .sbox button{margin-top:14px;padding:12px 26px;border-radius:12px;border:0;background:#b3261e;color:#fff;font-size:clamp(18px,2.2vw,26px);font-weight:800}`;
 document.head.appendChild(st);
 const $ = s => document.getElementById(s), bar = $('sbar');
+function layout() {   // 量出最長一段字幕要幾行，字幕框固定那個高度；地圖畫面只用字幕列以上的空間
+  const sc = $('scap'), keep = sc.textContent; sc.style.minHeight = '0'; let mh = 0; for (const s of SH) { sc.textContent = s.text; mh = Math.max(mh, sc.offsetHeight); } sc.textContent = keep; sc.style.minHeight = mh + 'px';
+  window.SVH = $('sbot').offsetHeight; document.body.style.setProperty('--svh', window.SVH + 'px'); drawOverlay(); frame(); }
+addEventListener('resize', () => setTimeout(layout, 50));
 bar.innerHTML = SH.map(s => `<i style="flex:${s.dur}"><b></b></i>`).join('');
 let cur = 0, shotT0 = 0;
 ticks.length = 0;
@@ -309,7 +333,7 @@ bar.addEventListener('click', e => { const r = bar.getBoundingClientRect(), f = 
 addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); setPlay(paused); } else if (e.key === 'ArrowRight') ui.querySelector('[data-s=next]').click(); else if (e.key === 'ArrowLeft') ui.querySelector('[data-s=prev]').click(); });
 // 開場：先建好形勢圖，鏡頭擺在第一段的位置
 addEventListener('unhandledrejection', e => { if (e.reason instanceof Abort) e.preventDefault(); });
-buildBig(); G.depot('rD'); G.depot('bD'); mapNow = 'big'; cam = { ...CB0 }; $('sch').textContent = '揭曉';
+buildBig(); G.depot('rD'); G.depot('bD'); mapNow = 'big'; layout(); cam = { ...CB0 }; $('sch').textContent = '揭曉';
 requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
 window.STORY = { SH, TOTAL, playFrom, setPlay, get cur() { return cur; }, get clock() { return clock; } };
 if (new URLSearchParams(location.search).get('autoplay')) { $('sstart').hidden = true; setPlay(true); playFrom(+new URLSearchParams(location.search).get('from') || 0); }
