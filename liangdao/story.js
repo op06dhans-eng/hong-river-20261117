@@ -253,16 +253,17 @@ function bigArrow(pts, col, w = 0.55) {
   return { objs, grow: (ms = 2200) => tween(ms, k => { for (const m of objs) { const c = m.geometry.attributes.position.count; m.geometry.setDrawRange(0, Math.floor(c * k / 3) * 3); } }), full: () => { for (const m of objs) m.geometry.setDrawRange(0, m.geometry.attributes.position.count); } };
 }
 // ───────── 戰場上的部隊、標籤、糧車 ─────────
+ND.xaD = [-0.9, -11.5]; ND.xbD = [-1.4, -6]; ND.xcD = [-2.5, -1.3]; ND.rbD = [2.9, -2.1];   // 左翼一部沿河谷南下的兩個轉折點、趙後軍的位置（丹水東岸）
 const ARM = {}, TEAMC = { red: '#b3261e', blue: '#1f4e9c' };
 function army(id, side, node, ni, nc, name, o = {}) {
   if (ARM[id]) kill(id);
   const n0 = scene.children.length; G.squad(side, node, ni, nc, { flag: !!o.flag }); const objs = scene.children.slice(n0), [cx, cz] = ND[node];
   for (const ob of objs) { ob.userData.off = [ob.position.x - cx, ob.position.z - cz]; ob.userData.hgt = ob.position.y - G.Y(ob.position.x, ob.position.z); }
   const lab = G.pillSprite(name, o.gray ? '#6b7280' : TEAMC[side]); lab.scale.multiplyScalar(1.3); scene.add(lab);
-  const A = ARM[id] = { side, objs, lab, node, x: cx, z: cz, ni, nc, name }; setPos(A, cx, cz);
+  const A = ARM[id] = { side, objs, lab, node, x: cx, z: cz, ni, nc, name, up: o.up || 0 }; setPos(A, cx, cz);
   if (o.gray) grayOut(id); return A;
 }
-const setPos = (A, x, z) => { A.x = x; A.z = z; G.place(A.objs, x, z); A.lab.position.set(x, G.Y(x, z) + (A.node.endsWith('C') ? 5.4 : 4.2), z); };
+const setPos = (A, x, z) => { A.x = x; A.z = z; G.place(A.objs, x, z); A.lab.position.set(x, G.Y(x, z) + (A.node.endsWith('C') ? 5.4 : 4.2) + (A.up || 0), z); };
 function kill(id) { const A = ARM[id]; if (!A) return; for (const o of [...A.objs, A.lab]) G.scrap(o); delete ARM[id]; }
 function relabel(id, name, col) { const A = ARM[id]; G.scrap(A.lab); A.lab = G.pillSprite(name, col || TEAMC[A.side]); A.lab.scale.multiplyScalar(1.3); A.name = name; scene.add(A.lab); setPos(A, A.x, A.z); }
 const GRAY = new THREE.MeshLambertMaterial({ color: 0x8a8a86 });
@@ -280,10 +281,13 @@ function arrowF(side, nodes, text) { const n0 = scene.children.length; G.orderAr
 // 糧車沿糧道一直運（side：哪一方；period：一趟多久）
 const ROADP = { red: ['rD', 'rR1', 'rR2', 'rC'], blue: ['bD', 'bR1', 'bR2', 'bC'] }, CARTS = [];
 function carts(side, n = 2, period = 7000) {
-  const P = ROADP[side].map(k => ND[k]);
+  const P = ROADP[side].map(k => ND[k]), mine = [];
   for (let i = 0; i < n; i++) { const n0 = scene.children.length; G.cart(0, 0, 0); const g = scene.children[n0]; CARTS.push(g);
-    ticks.push(t => { const f = ((t / period + i / n) % 1) * 3, j = Math.min(2, Math.floor(f)), u = f - j, a = P[j], b = P[j + 1], x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; g.position.set(x, G.Y(x, z), z); g.rotation.y = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); }); }
+    const fn = t => { const f = ((t / period + i / n) % 1) * 3, j = Math.min(2, Math.floor(f)), u = f - j, a = P[j], b = P[j + 1], x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; g.position.set(x, G.Y(x, z), z); g.rotation.y = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); }; ticks.push(fn); mine.push({ g, fn }); }
+  return { stop() { for (const { g, fn } of mine) { const k = ticks.indexOf(fn); if (k >= 0) ticks.splice(k, 1); const c = CARTS.indexOf(g); if (c >= 0) CARTS.splice(c, 1); G.scrap(g); } } };
 }
+function parked(side) {   // 糧道被切斷：糧車停在糧倉外面，進不來
+  const a = ND[ROADP[side][0]], b = ND[ROADP[side][1]]; for (const u of [0.22, 0.5]) { const n0 = scene.children.length, x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; G.cart(x, z, Math.atan2(-(b[1] - a[1]), b[0] - a[0])); CARTS.push(scene.children[n0]); } }
 function resetField() { for (const id in ARM) kill(id); clearTags(); for (const g of CARTS) G.scrap(g); CARTS.length = 0; ticks.length = 0; }
 // 戰場上的局面（每一段開始時的樣子；前一段演完，剛好就是下一段開始的樣子）
 const F = {
@@ -293,18 +297,20 @@ const F = {
 };
 F.d = F.c.map(a => (a[0] === 'ZM' ? ['ZM', 'blue', 'bC', 6, 1, '趙括　趙軍壁壘', { flag: 1 }] : a));
 F.e = F.d.map(a => (a[0] === 'QC' ? ['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }] : a));
-F.f = [['QA', 'red', 'gp', 3, 0, '秦軍'], ['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }], ['ZA', 'blue', 'dv', 8, 1, '趙括　趙軍主力', { flag: 1 }], ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘（留守）']];
-F.g = [['QC', 'red', 'rC', 7, 1, '白起　秦軍壁壘', { flag: 1 }], ['ZA', 'blue', 'gp', 8, 1, '趙括　趙軍主力', { flag: 1 }], ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘（留守）']];
-F.h = [['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }], ['QN', 'red', 'dv', 3, 0, '秦軍奇兵 2.5 萬'], ['ZA', 'blue', 'gp', 8, 1, '趙括　趙軍主力', { flag: 1 }], ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘（留守）']];
-F.i = [...F.h, ['QK', 'red', 'bq', 0, 2, '秦騎 5 千']];
-F.j = F.i.map(a => (a[0] === 'ZA' ? ['ZA', 'blue', 'gp', 8, 1, '趙軍主力（被孤立）', { flag: 1 }] : a));
-F.k = [...F.j, ['QR', 'red', 'rR2', 3, 0, '河內援軍'], ['ZR', 'blue', 'bR1', 2, 0, '趙國救兵']];
-F.m = F.k.map(a => (a[0] === 'ZA' ? ['ZA', 'blue', 'gp', 6, 1, '趙軍（主將戰死）', { flag: 1 }] : a));
-F.n = F.k.map(a => (a[0] === 'ZA' ? ['ZA', 'blue', 'gp', 6, 1, '四十萬人投降', { gray: 1 }] : a));
+const QB = ['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }], ZW = ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘'], Z1 = (n, name, o = { flag: 1 }, ni = 5) => ['ZA1', 'blue', n, ni, 1, name, o], Z2 = (n, name, o) => ['ZA2', 'blue', n, 3, 0, name, o];
+const QN = ['QN', 'red', 'bR1', 2, 0, '左翼主力'], QM = ['QM', 'red', 'dv', 2, 0, '左翼一部', { up: 2 }], QK = ['QK', 'red', 'bq', 0, 2, '秦騎 5 千', { up: 2 }], QR = ['QR', 'red', 'er', 3, 0, '秦王增援軍'], ZR = ['ZR', 'blue', 'bD', 2, 0, '趙國救兵'];
+F.f = [['QA', 'red', 'gp', 3, 0, '秦軍'], QB, Z1('dv', '趙括　趙前軍'), Z2('bq', '趙後軍'), ZW];
+F.g = [['QC', 'red', 'rC', 7, 1, '白起　秦軍壁壘', { flag: 1 }], Z1('gp', '趙括　趙前軍'), Z2('rbD', '趙後軍'), ZW];
+F.h = [QB, QN, QM, Z1('gp', '趙括　趙前軍'), Z2('rbD', '趙後軍'), ZW];
+F.i = [...F.h, QK];
+F.j = [QB, QN, QM, QK, Z1('gp', '趙前軍'), Z2('rbD', '趙後軍'), ZW];
+F.k = [...F.j, QR, ZR];
+F.m = [QB, QN, QM, QK, QR, ZR, Z1('gp', '趙前軍（主將戰死）', { flag: 1 }, 4), Z2('rbD', '趙後軍'), ZW];
+F.n = [QB, QN, QM, QK, QR, ZR, Z1('gp', '趙軍四十萬人投降', { gray: 1 }, 4), Z2('rbD', '投降', { gray: 1 }), ZW];
 const setField = key => { resetField(); for (const a of F[key]) army(...a); };
 // ───────── 鏡頭位置 ─────────
 const CB0 = { az: 0, pol: 0.58, dist: 92, tx: OX, tz: 1.2 }, CB1 = { az: 0.05, pol: 0.62, dist: 64, tx: bx(112.95), tz: bz(35.6) }, CB2 = { az: 0.06, pol: 0.64, dist: 54, tx: bx(113.4), tz: bz(35.95) };
-const CF0 = { az: 0.12, pol: 0.6, dist: 76, tx: 0.5, tz: 1.2 }, CFW = { az: 0.18, pol: 0.62, dist: 58, tx: -4, tz: 2 }, CFN = { az: 0.08, pol: 0.62, dist: 70, tx: 1, tz: -2 }, CFE = { az: -0.1, pol: 0.62, dist: 62, tx: 6, tz: -1 };
+const CF0 = { az: 0.1, pol: 0.55, dist: 86, tx: 0.5, tz: -2 }, CFW = { az: 0.18, pol: 0.62, dist: 58, tx: -4, tz: 2 }, CFN = { az: 0.08, pol: 0.62, dist: 70, tx: 1, tz: -2 }, CFE = { az: -0.1, pol: 0.62, dist: 62, tx: 6, tz: -1 };
 const QIN1 = () => bigArrow([[110.0, 34.62], [111.2, 34.86], [112.2, 35.06], [113.2, 35.12]], 0xc0281e), QIN2 = () => bigArrow([[112.95, 35.12], [112.9, 35.3], [112.86, 35.5]], 0xc0281e, 0.5);
 // ───────── 劇本 ─────────
 const fade = to => { const f = document.getElementById('sfade'); f.style.opacity = to; return wait(450); };
@@ -342,35 +348,36 @@ const SH = [
   { ch: '三、長平對峙', date: '前 260 年　八月', map: 'field', st: 'd', cam: CFW, text: '秦國得知後，暗中改派白起為主將，並且嚴令軍中不得洩漏。',
     run: async () => { carts('blue'); carts('red'); await wait(1600); tag('rC', '王齕 → 白起（保密）', COL.秦, 8.2); relabel('QC', '白起　秦軍壁壘'); }, end: 'e' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'e', cam: CF0, text: '① 趙括一到任就改號令、換軍官，率主力離開壁壘，向秦軍進攻。',
-    run: async () => { carts('blue'); carts('red'); army('ZW', 'blue', 'bC', 2, 0, '趙軍壁壘（留守）'); kill('ZM'); army('ZA', 'blue', 'bC', 8, 1, '趙括　趙軍主力', { flag: 1 }); setPos(ARM.ZA, ND.bC[0] - 1.4, ND.bC[1] + 1.2); arrowF('blue', ['bC', 'bq', 'dv'], '出擊');
-      await march('ZA', ['bq'], 1700); kill('ZQ'); await march('ZA', ['dv'], 1700); }, end: 'f' },
+    run: async () => { carts('blue'); carts('red'); army(...ZW); kill('ZM'); army(...Z1('bC', '趙括　趙前軍')); setPos(ARM.ZA1, ND.bC[0] - 1.4, ND.bC[1] + 1.2); arrowF('blue', ['bC', 'bq', 'dv'], '出擊');
+      await march('ZA1', ['bq'], 1500); kill('ZQ'); await march('ZA1', ['dv'], 1500); army(...Z2('bC', '趙後軍')); await march('ZA2', ['bq'], 1400); }, end: 'f' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'f', cam: CFW, text: '② 白起假裝戰敗後退。趙括一路追到秦軍壁壘前，卻攻不進去。',
-    run: async () => { carts('blue'); carts('red'); tag('gp', '假裝戰敗', COL.秦); await march('QA', ['rC'], 1600); kill('QA'); army('QC', 'red', 'rC', 7, 1, '白起　秦軍壁壘', { flag: 1 }); clearTags(); await march('ZA', ['gp'], 1700); await lunge('ZA', 'rC', 1500, 0.5); tag('rC', '攻不進去', COL.秦, 8.2); await lunge('ZA', 'rC', 1500, 0.5); }, end: 'g' },
-  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'g', cam: CFN, text: '③ 秦軍左翼二萬五千人從北面繞到趙軍背後。原文「絕趙軍之後」：堵住趙軍主力的退路。',
-    run: async () => { carts('blue'); carts('red'); army('QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }); army('QN', 'red', 'rC', 3, 0, '秦軍奇兵 2.5 萬'); setPos(ARM.QN, ND.rC[0], ND.rC[1] - 2); arrowF('red', ['rC', 'lw', 'nh', 'nw', 'ne', 'bq', 'dv'], '左翼 2.5 萬');
-      await march('QN', ['lw', 'nh', 'nw', 'ne', 'bq', 'dv'], 950); tag('dv', '堵住趙軍退路', COL.秦); }, end: 'h' },
-  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'h', cam: CF0, text: '④ 五千騎兵從南面插進趙軍和壁壘之間。原文「趙軍分而為二，糧道絕」：趙軍被切成兩段，糧食送不進來。',
-    run: async () => { carts('blue'); carts('red'); army('QK', 'red', 'rR2', 0, 2, '秦騎 5 千'); arrowF('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '右翼騎兵');
-      await march('QK', ['rw', 'ds', 'bs', 'bq'], 1000); tag('bq', '趙軍被切成兩段', COL.秦, 7.6); }, end: 'i' },
-  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'i', cam: CF0, text: '主力困在河西，回壁壘的路被擋住，糧車只運得到壁壘。這就是遊戲裡的「被孤立、糧道不通」。',
-    run: async () => { carts('blue'); carts('red'); await wait(1200); relabel('ZA', '趙軍主力（被孤立）'); tag('gp', '被孤立、糧道不通', '#52606d', 7.8); await wait(1800); tag('bC', '糧只運得到這裡', '#a01414', 8.4); }, end: 'j' },
-  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八～九月', map: 'field', st: 'j', cam: { az: 0.12, pol: 0.6, dist: 80, tx: 1, tz: -1.5 }, text: '⑤ 秦王親到河內，徵發十五歲以上男子全部趕赴長平，擋住趙國的救兵和糧食。趙向齊借糧，齊王不答應。',
-    run: async () => { carts('red'); carts('blue'); army('QR', 'red', 'rD', 3, 0, '河內援軍'); army('ZR', 'blue', 'bD', 2, 0, '趙國救兵');
-      await Promise.all([march('QR', ['rR1', 'rR2'], 1700), march('ZR', ['bR1'], 2000)]); await lunge('ZR', 'bR2', 1300, 0.4); tag('bR1', '救兵與糧過不來', '#a01414', 7.6); }, end: 'k' },
-  { ch: '五、結局', date: '前 260 年　九月', map: 'field', st: 'k', cam: CFW, text: '九月，趙軍已斷糧四十六天，分成四隊輪番突圍，衝了四五次都衝不出去。',
-    run: async () => { carts('red'); const d = document.getElementById('sdate'); let day = 1;
-      const cnt = tween(9000, k => { day = Math.max(1, Math.round(46 * k)); d.textContent = `斷糧第 ${day} 天`; });
-      for (const t of ['dv', 'rC', 'dv', 'rC']) await lunge('ZA', t, 1900, 0.5); await cnt; } },
+    run: async () => { carts('blue'); carts('red'); tag('gp', '假裝戰敗', COL.秦); await march('QA', ['rC'], 1600); kill('QA'); army('QC', 'red', 'rC', 7, 1, '白起　秦軍壁壘', { flag: 1 }); clearTags(); await Promise.all([march('ZA1', ['gp'], 1700), march('ZA2', ['rbD'], 1700)]); await lunge('ZA1', 'rC', 1500, 0.5); tag('rC', '攻不進去', COL.秦, 8.2); await lunge('ZA1', 'rC', 1500, 0.5); }, end: 'g' },
+  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'g', cam: { az: 0.05, pol: 0.5, dist: 92, tx: 1.5, tz: -4.5 }, text: '③ 秦軍左翼二萬五千人從北面繞到趙軍背後（原文「絕趙軍之後」）。附圖畫成兩路：一路插進前軍和後軍之間，一路繞到壁壘後方。',
+    run: async () => { const bc = carts('blue'); carts('red'); army(...QB); army('QN', 'red', 'rC', 2, 0, '左翼主力'); army('QM', 'red', 'rC', 2, 0, '左翼一部', { up: 2 }); setPos(ARM.QN, ND.rC[0], ND.rC[1] - 2); setPos(ARM.QM, ND.rC[0] - 1.5, ND.rC[1] - 2);
+      arrowF('red', ['rC', 'lw', 'nh', 'nw', 'ne', 'bR1'], '繞到壁壘後方'); arrowF('red', ['nw', 'xaD', 'xbD', 'xcD'], '插進前後軍之間');
+      await Promise.all([march('QN', ['lw', 'nh', 'nw'], 1000), march('QM', ['lw', 'nh', 'nw'], 1100)]);
+      await Promise.all([march('QN', ['ne', 'bR1'], 1300), march('QM', ['xaD', 'xbD', 'xcD'], 1000)]); bc.stop(); parked('blue'); tag('xcD', '①前軍和後軍被切開', COL.秦, 9.4); tag('bR1', '②壁壘和後方被切開', COL.秦); }, end: 'h' },
+  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'h', cam: CF0, text: '④ 五千騎兵從南面插進趙軍後軍和壁壘之間。原文「絕趙壁間」「趙軍分而為二，糧道絕」：糧食送不進來。',
+    run: async () => { parked('blue'); carts('red'); army('QK', 'red', 'rR2', 0, 2, '秦騎 5 千', { up: 2 }); arrowF('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '右翼 5 千騎');
+      await march('QK', ['rw', 'ds', 'bs', 'bq'], 1000); tag('bq', '③後軍和壁壘被切開', COL.秦, 9.4); }, end: 'i' },
+  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'i', cam: CF0, text: '秦軍一共切了三刀：前軍和後軍之間、後軍和壁壘之間、壁壘和後方補給之間。這就是遊戲裡的「被孤立、糧道不通」。',
+    run: async () => { parked('blue'); carts('red'); await wait(900); tag('xcD', '①前軍｜後軍', '#a01414', 9.4); await wait(1500); tag('bq', '②後軍｜壁壘', '#a01414', 9.4); await wait(1500); tag('bR1', '③壁壘｜後方補給', '#a01414', 7.8); relabel('ZA1', '趙前軍'); }, end: 'j' },
+  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八～九月', map: 'field', st: 'j', cam: { az: -0.04, pol: 0.55, dist: 88, tx: 3, tz: -2.5 }, text: '⑤ 秦王親到河內，徵發十五歲以上男子全部趕赴長平，擋住趙國的救兵和糧食。趙向齊借糧，齊王不答應。',
+    run: async () => { parked('blue'); carts('red'); army('QR', 'red', 'ds', 3, 0, '秦王增援軍'); army(...ZR); arrowF('red', ['ds', 'em', 'er'], '秦王增援軍');
+      await march('QR', ['em', 'er'], 1700); await lunge('ZR', 'bR1', 1400, 0.45); tag('bR1', '救兵與糧過不來', '#a01414', 7.6); }, end: 'k' },
+  { ch: '五、結局', date: '前 260 年　九月', map: 'field', st: 'k', cam: CF0, text: '九月，趙軍已斷糧四十六天，分成四隊輪番突圍，衝了四五次都衝不出去。',
+    run: async () => { parked('blue'); carts('red'); const d = document.getElementById('sdate'); const cnt = tween(9000, k => { d.textContent = `斷糧第 ${Math.max(1, Math.round(46 * k))} 天`; });
+      for (const [id, t] of [['ZA1', 'rC'], ['ZA2', 'bq'], ['ZA1', 'dv'], ['ZA2', 'dv']]) await lunge(id, t, 1900, 0.4); await cnt; } },
   { ch: '五、結局', date: '前 260 年　九月', map: 'field', st: 'k', cam: CFW, text: '趙括親自率精兵搏戰，被秦軍射死。',
-    run: async () => { await lunge('ZA', 'rC', 1600, 0.5); tag('gp', '趙括戰死', '#2e3440', 7.8); relabel('ZA', '趙軍（主將戰死）'); }, end: 'm' },
+    run: async () => { parked('blue'); await lunge('ZA1', 'rC', 1600, 0.5); tag('gp', '趙括戰死', '#2e3440', 7.8); army(...Z1('gp', '趙前軍（主將戰死）', { flag: 1 }, 4)); }, end: 'm' },
   { ch: '五、結局', date: '前 260 年　九月', map: 'field', st: 'm', cam: CF0, text: '趙軍四十萬人投降，被白起坑殺，只放二百四十個年紀小的回趙國。',
-    run: async () => { await wait(1500); grayOut('ZA'); relabel('ZA', '四十萬人投降', '#6b7280'); }, end: 'n' },
+    run: async () => { parked('blue'); await wait(1500); grayOut('ZA1'); relabel('ZA1', '趙軍四十萬人投降', '#6b7280'); grayOut('ZA2'); relabel('ZA2', '投降', '#6b7280'); }, end: 'n' },
   { ch: '六、這一仗和「糧道」', date: '回頭看', map: 'big', ph: 2, cam: CB1, text: '起因是路被切斷：韓上黨失去通往本土的路，守不住，只好換主人。',
     run: async () => { hlSet([{ pts: TAIHANG_ROAD, col: '#111', line: 1 }, { pts: GEO.SD, col: COL.趙 }]); tagAt(112.9, 35.3, '路被切斷', '#111', 1.8); } },
   { ch: '六、這一仗和「糧道」', date: '回頭看', map: 'field', st: 'c', cam: CF0, text: '對峙時誰也切不到誰：廉頗守在壁壘裡，背後的糧道是安全的，秦軍四個月都沒辦法。',
     run: async () => { carts('blue', 3); carts('red', 3); await wait(1200); tag('bC', '壁壘在前，糧道在後', COL.趙, 8.4); } },
-  { ch: '六、這一仗和「糧道」', date: '回頭看', map: 'field', st: 'i', cam: CF0, text: '勝負在趙軍離開壁壘的那一刻：大軍一離開，身後露出空隙，五千騎兵就把四十萬人和糧食隔開。',
-    run: async () => { carts('blue'); carts('red'); arrowF('blue', ['bC', 'bq', 'dv', 'gp'], '離開壁壘'); await wait(2600); arrowF('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '5 千騎'); tag('bq', '空隙', '#a01414', 7.6); } },
+  { ch: '六、這一仗和「糧道」', date: '回頭看', map: 'field', st: 'i', cam: { az: 0.06, pol: 0.5, dist: 92, tx: 1.5, tz: -4 }, text: '勝負在趙軍離開壁壘的那一刻：大軍一離開，身後露出空隙，秦軍三刀就把前軍、後軍、壁壘和後方的糧食全部隔開。',
+    run: async () => { parked('blue'); carts('red'); await wait(2000); arrowF('red', ['rC', 'lw', 'nh', 'nw', 'ne', 'bR1'], '左翼 2.5 萬'); arrowF('red', ['nw', 'xaD', 'xbD', 'xcD'], '左翼一部'); await wait(1500); arrowF('red', ['rR2', 'rw', 'ds', 'bs', 'bq'], '5 千騎'); } },
 ];
 // 每一段的長度：依字幕字數（每秒約 5.5 字，讓同學讀得完）
 for (const s of SH) s.dur = Math.max(6000, Math.round([...s.text].length / 6.2 * 1000) + 1300);
