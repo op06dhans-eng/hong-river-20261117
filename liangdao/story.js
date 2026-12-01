@@ -253,7 +253,7 @@ function bigArrow(pts, col, w = 0.55) {
   return { objs, grow: (ms = 2200) => tween(ms, k => { for (const m of objs) { const c = m.geometry.attributes.position.count; m.geometry.setDrawRange(0, Math.floor(c * k / 3) * 3); } }), full: () => { for (const m of objs) m.geometry.setDrawRange(0, m.geometry.attributes.position.count); } };
 }
 // ───────── 戰場上的部隊、標籤、糧車 ─────────
-ND.xaD = [-0.9, -11.5]; ND.xbD = [-1.4, -6]; ND.xcD = [-2.5, -1.3]; ND.rbD = [2.9, -2.1];   // 左翼一部沿河谷南下的兩個轉折點、趙後軍的位置（丹水東岸）
+ND.xaD = [-0.9, -11.5]; ND.xbD = [-1.4, -6]; ND.xcD = [-2.5, -1.3]; ND.rbD = [2.9, -2.1]; ND.xrD = [17.6, -14.6];   // 左翼一部沿河谷南下的兩個轉折點、趙後軍的位置（丹水東岸）
 const ARM = {}, TEAMC = { red: '#b3261e', blue: '#1f4e9c' };
 function army(id, side, node, ni, nc, name, o = {}) {
   if (ARM[id]) kill(id);
@@ -278,6 +278,11 @@ function tag(node, text, bg = '#52606d', h = 7.4) { const sp = G.note(node, text
 function tagAt(lon, lat, text, bg = '#52606d', up = 2.4) { const sp = G.pillSprite(text, bg); sp.position.set(bx(lon), BY(lon, lat) + up, bz(lat)); sp.renderOrder = 30; scene.add(sp); TAGS.push(sp); return sp; }
 const clearTags = () => { for (const s of TAGS) G.scrap(s); TAGS.length = 0; };
 function arrowF(side, nodes, text) { const n0 = scene.children.length; G.orderArrow(side, nodes, text); const objs = scene.children.slice(n0); TAGS.push(...objs); return objs; }
+function fieldLabels() {
+  const put = (t, x, z, o, up = 1.2) => { const sp = textSprite(t, o); sp.position.set(x, G.Y(x, z) + up, z); scene.add(sp); };
+  put('長平', -19, -19.2, { scale: 2.1, size: 64, color: '#b3261e' }, 1.8); put('（今山西高平一帶）', -19, -16.8, { scale: 0.6, size: 40, color: '#5a2a1e' }, 1.0);
+  put('丹水', 1.6, 7.5, { scale: 0.95, size: 44, color: '#2f6f98' }); put('往故關、邯鄲 ↗', 19.5, -23.6, { scale: 0.8, size: 40, color: '#1f4e9c' }, 1.6);
+}
 // 糧車沿糧道一直運（side：哪一方；period：一趟多久）
 const ROADP = { red: ['rD', 'rR1', 'rR2', 'rC'], blue: ['bD', 'bR1', 'bR2', 'bC'] }, CARTS = [];
 function carts(side, n = 2, period = 7000) {
@@ -298,7 +303,7 @@ const F = {
 F.d = F.c.map(a => (a[0] === 'ZM' ? ['ZM', 'blue', 'bC', 6, 1, '趙括　趙軍壁壘', { flag: 1 }] : a));
 F.e = F.d.map(a => (a[0] === 'QC' ? ['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }] : a));
 const QB = ['QC', 'red', 'rC', 4, 1, '白起　秦軍壁壘', { flag: 1 }], ZW = ['ZW', 'blue', 'bC', 2, 0, '趙軍壁壘'], Z1 = (n, name, o = { flag: 1 }, ni = 5) => ['ZA1', 'blue', n, ni, 1, name, o], Z2 = (n, name, o) => ['ZA2', 'blue', n, 3, 0, name, o];
-const QN = ['QN', 'red', 'bR1', 2, 0, '左翼主力'], QM = ['QM', 'red', 'dv', 2, 0, '左翼一部', { up: 2 }], QK = ['QK', 'red', 'bq', 0, 2, '秦騎 5 千', { up: 2 }], QR = ['QR', 'red', 'er', 3, 0, '秦王增援軍'], ZR = ['ZR', 'blue', 'bD', 2, 0, '趙國救兵'];
+const QN = ['QN', 'red', 'bR1', 2, 0, '左翼主力'], QM = ['QM', 'red', 'dv', 2, 0, '左翼一部', { up: 2 }], QK = ['QK', 'red', 'bq', 0, 2, '秦騎 5 千', { up: 2 }], QR = ['QR', 'red', 'xrD', 4, 0, '秦王增援軍'], ZR = ['ZR', 'blue', 'bD', 2, 0, '趙國救兵', { up: 2 }];
 F.f = [['QA', 'red', 'gp', 3, 0, '秦軍'], QB, Z1('dv', '趙括　趙前軍'), Z2('bq', '趙後軍'), ZW];
 F.g = [['QC', 'red', 'rC', 7, 1, '白起　秦軍壁壘', { flag: 1 }], Z1('gp', '趙括　趙前軍'), Z2('rbD', '趙後軍'), ZW];
 F.h = [QB, QN, QM, Z1('gp', '趙括　趙前軍'), Z2('rbD', '趙後軍'), ZW];
@@ -362,9 +367,12 @@ const SH = [
       await march('QK', ['rw', 'ds', 'bs', 'bq'], 1000); tag('bq', '③後軍和壁壘被切開', COL.秦, 9.4); }, end: 'i' },
   { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八月', map: 'field', st: 'i', cam: CF0, text: '秦軍一共切了三刀：前軍和後軍之間、後軍和壁壘之間、壁壘和後方補給之間。這就是遊戲裡的「被孤立、糧道不通」。',
     run: async () => { parked('blue'); carts('red'); await wait(900); tag('xcD', '①前軍｜後軍', '#a01414', 9.4); await wait(1500); tag('bq', '②後軍｜壁壘', '#a01414', 9.4); await wait(1500); tag('bR1', '③壁壘｜後方補給', '#a01414', 7.8); relabel('ZA1', '趙前軍'); }, end: 'j' },
-  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八～九月', map: 'field', st: 'j', cam: { az: -0.04, pol: 0.55, dist: 88, tx: 3, tz: -2.5 }, text: '⑤ 秦王親到河內，徵發十五歲以上男子全部趕赴長平，擋住趙國的救兵和糧食。趙向齊借糧，齊王不答應。',
-    run: async () => { parked('blue'); carts('red'); army('QR', 'red', 'ds', 3, 0, '秦王增援軍'); army(...ZR); arrowF('red', ['ds', 'em', 'er'], '秦王增援軍');
-      await march('QR', ['em', 'er'], 1700); await lunge('ZR', 'bR1', 1400, 0.45); tag('bR1', '救兵與糧過不來', '#a01414', 7.6); }, end: 'k' },
+  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八～九月', map: 'big', ph: 2, cam: { az: 0, pol: 0.5, dist: 66, tx: bx(114.3), tz: bz(35.85) }, text: '⑤ 秦王親自到河內，徵發十五歲以上的男子全部趕赴長平。趙國向東邊的齊國借糧，齊王不答應。',
+    run: async () => { tagAt(113.25, 35.05, '河內：秦王徵發援軍', COL.秦, 1.8); tagAt(112.92, 35.8, '長平', '#b3261e', 2.2); const A = bigArrow([[113.25, 35.1], [113.5, 35.4], [113.45, 35.7], [113.2, 35.9]], 0xc0281e, 0.5); await A.grow(2400); await wait(1200);
+      hlSet([{ pts: GEO.S.趙, col: COL.趙 }, { pts: GEO.S.齊, col: COL.齊 }]); const B = bigArrow([[114.6, 36.62], [115.3, 36.75], [116.0, 36.82]], 0x2a62c8, 0.5); tagAt(115.3, 36.95, '趙國借糧', COL.趙, 1.6); await B.grow(2200); tagAt(116.1, 36.35, '✕ 齊王不答應', '#111', 2.0); } },
+  { ch: '四、決戰：引出壁壘，切斷後路與糧道', date: '前 260 年　八～九月', map: 'field', st: 'j', cam: { az: -0.04, pol: 0.55, dist: 88, tx: 3, tz: -2.5 }, text: '秦王的增援軍沿戰場東側北上，到趙軍壁壘後方和左翼主力會合，擋住趙國的救兵和糧食。',
+    run: async () => { parked('blue'); carts('red'); army('QR', 'red', 'ds', 4, 0, '秦王增援軍'); army(...ZR); arrowF('red', ['ds', 'em', 'er', 'xrD'], '秦王增援軍');
+      await march('QR', ['em', 'er', 'xrD'], 1500); await lunge('ZR', 'bR1', 1400, 0.4); tag('xrD', '擋住救兵與糧食', '#a01414', 7.6); await lunge('ZR', 'xrD', 1400, 0.4); }, end: 'k' },
   { ch: '五、結局', date: '前 260 年　九月', map: 'field', st: 'k', cam: CF0, text: '九月，趙軍已斷糧四十六天，分成四隊輪番突圍，衝了四五次都衝不出去。',
     run: async () => { parked('blue'); carts('red'); const d = document.getElementById('sdate'); const cnt = tween(9000, k => { d.textContent = `斷糧第 ${Math.max(1, Math.round(46 * k))} 天`; });
       for (const [id, t] of [['ZA1', 'rC'], ['ZA2', 'bq'], ['ZA1', 'dv'], ['ZA2', 'dv']]) await lunge(id, t, 1900, 0.4); await cnt; } },
@@ -419,9 +427,12 @@ const uiTick = () => { [...bar.children].forEach((el, i) => { el.firstChild.styl
 setInterval(uiTick, 200);
 const setPlay = p => { paused = !p; $('splay').textContent = paused ? '▶' : '⏸'; };
 let mapNow = 'none';
+const ZIN = { az: 0, pol: 0.22, dist: 15, tx: bx(112.92), tz: bz(35.8) }, FTOP = { az: 0, pol: 0.12, dist: 150, tx: 0.5, tz: -1 }, FIELDBOX = [[112.74, 35.96], [113.1, 35.96], [113.1, 35.64], [112.74, 35.64]];
 async function setup(i, jump) {   // 把畫面擺成第 i 段開始的樣子
-  const s = SH[i]; clearTags(); hlSet([]);
-  if (s.map !== mapNow) { if (mapNow !== 'none' && !jump) await fade(1); mapNow = s.map; if (s.map === 'big') { resetField(); } cam = { ...s.cam }; }
+  const s = SH[i], sw = s.map !== mapNow;
+  if (sw && mapNow !== 'none' && !jump) { if (mapNow === 'big') { clearTags(); hlSet([{ pts: FIELDBOX, col: '#c0281e', steady: 1 }]); await camTo(ZIN, 2000); await wait(300); } else await camTo(FTOP, 1500); await fade(1); }
+  clearTags(); hlSet([]);
+  if (sw) { mapNow = s.map; if (s.map === 'big') resetField(); cam = jump ? { ...s.cam } : s.map === 'big' ? { ...ZIN } : { ...FTOP }; }
   sunTo(s.map === 'big');
   if (s.map === 'big') { PHASE = -1; paintBig(s.ph); } else setField(s.st);
   if (jump) cam = { ...s.cam };
@@ -451,7 +462,7 @@ bar.addEventListener('click', e => { const r = bar.getBoundingClientRect(), f = 
 addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); setPlay(paused); } else if (e.key === 'ArrowRight') ui.querySelector('[data-s=next]').click(); else if (e.key === 'ArrowLeft') ui.querySelector('[data-s=prev]').click(); });
 // 開場：先建好形勢圖，鏡頭擺在第一段的位置
 addEventListener('unhandledrejection', e => { if (e.reason instanceof Abort) e.preventDefault(); });
-buildBig(); G.depot('rD'); G.depot('bD'); mapNow = 'big'; sunTo(true); layout(); cam = { ...CB0 }; $('sch').textContent = '揭曉';
+buildBig(); G.depot('rD'); G.depot('bD'); fieldLabels(); mapNow = 'big'; sunTo(true); layout(); cam = { ...CB0 }; $('sch').textContent = '揭曉';
 requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
 window.STORY = { SH, TOTAL, playFrom, setPlay, get cur() { return cur; }, get clock() { return clock; } };
 if (new URLSearchParams(location.search).get('sample')) { $('sstart').hidden = true; $('sch').textContent = BSN[BS]; $('scap').textContent = '開場地圖' + BSN[BS] + '（可以拖動畫面轉視角、滾輪縮放）'; $('sdate').textContent = '韓上黨歸趙之後'; PHASE = -1; paintBig(2); }

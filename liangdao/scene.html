@@ -415,7 +415,7 @@ for (const k of ['az', 'pol', 'dist', 'tx', 'tz']) if (q.get(k)) cam[k] = +q.get
 build(q.get('s') ? Math.max(0, Math.min(STYLES.length - 1, +q.get('s') - 1)) : GAME ? (() => { try { const v = localStorage.getItem('ld3dstyle'); return v == null ? 2 : +v; } catch (e) { return 2; } })() : 4);
 window.READY = true;
 if (GAME) { document.body.classList.add('game'); if (!q.get('story')) parent.postMessage({ ld: 1, t: 'ready' }, '*'); }
-if (q.get('story')) { const sc = document.createElement('script'); sc.src = 'story.js?v=7'; document.body.appendChild(sc); }
+if (q.get('story')) { const sc = document.createElement('script'); sc.src = 'story.js?v=8'; document.body.appendChild(sc); }
 </script>
 </body>
 </html>
