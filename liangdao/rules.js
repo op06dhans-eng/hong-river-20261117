@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
 // 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→本陣」這條糧道運上來。
 // 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
-export const VERSION = 13;
+export const VERSION = 14;
 export const DEFAULTS = {
   inf: 8, cav: 2,      // 步卒、騎兵（單位數）
   turns: 12,           // 回合上限
@@ -206,7 +206,7 @@ export function resolveTurn(prev, ordersIn, lean = false) {
     for (const s of S) for (const n of Object.keys(g.u[s])) {
       if (linked(g, s, n)) continue;
       let t = (startHad[s][n] || 0) - (movedOut[s][n] || 0) > 0 ? (old[s][n] || 0) : 0;
-      for (const x of groups) if (x.side === s && (x.at === n || x.from === n)) t = Math.max(t, old[s][x.from] || 0);
+      for (const x of groups) if (x.side === s && x.at === n) t = Math.max(t, old[s][x.from] || 0);   // 只看「最後停在這裡」的部隊從哪裡帶來的孤立回合數
       t++; const u = g.u[s][n];
       if (t >= cfg.iso) { g.lost[s] += cnt(u); say(`${sideName(s)}在${nodeName(n)}的部隊（${ustr(u.inf, u.cav)}）被孤立、糧道不通 ${cfg.iso} 回合，糧盡潰散。`, 'all', { k: 'rout', side: s, node: n }); delete g.u[s][n]; }
       else { now[s][n] = t; say(`${sideName(s)}在${nodeName(n)}的部隊（${ustr(u.inf, u.cav)}）被孤立：回本陣的路被敵軍擋住，糧道不通，戰力減半（已 ${t} 回合，滿 ${cfg.iso} 回合就潰散）。`, sightOf(g, other(s)).has(n) ? 'all' : s, { k: 'iso', side: s, node: n, t }); }
