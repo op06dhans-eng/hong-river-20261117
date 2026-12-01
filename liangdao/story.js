@@ -40,7 +40,10 @@ const vh = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; r
 const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return (vh(i, j) * (1 - u) + vh(i + 1, j) * u) * (1 - v) + (vh(i, j + 1) * (1 - u) + vh(i + 1, j + 1) * u) * v; };
 const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.03, y * 2.03) * 0.25 + vn(x * 4.1, y * 4.1) * 0.15 + vn(x * 8.3, y * 8.3) * 0.1;
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function HB(lon, lat) {
+const BS = +new URLSearchParams(location.search).get('bigstyle') || 0;
+const BSN = ['目前版本', '樣本一：寫實地形', '樣本二：分層設色階梯', '樣本三：低多邊形', '樣本四：平面政區圖＋立體山脈', '樣本五：白色浮雕模型'];
+function HB(lon, lat) { const h = HB0(lon, lat); if (BS === 2) return Math.max(0.12, Math.round(h / 0.36) * 0.36); if (BS === 4) return 0.12; return h; }
+function HB0(lon, lat) {
   // 平原：太行山以東、黃河以南的東半部、渭河谷地
   const plain = Math.max(sm(114.0, 114.6, lon) * (1 - sm(39.2, 39.8, lat)), sm(113.3, 113.9, lon) * (1 - sm(34.9, 35.3, lat)), (1 - sm(0.15, 0.45, Math.abs(lat - 34.45))) * (1 - sm(109.6, 110.3, lon)));
   const n = fbm(lon * 1.7 + 3, lat * 1.7 + 7);
@@ -66,10 +69,13 @@ function baseImage() {
   for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
     const k = j * TW + i, h = hh[k], hr = hh[j * TW + Math.min(TW - 1, i + 1)], hd = hh[Math.min(TH - 1, j + 1) * TW + i], slope = Math.hypot(hr - h, hd - h) / px;
     const sh = Math.max(0.62, Math.min(1.3, 0.96 + ((hr - h) * 0.9 + (hd - h) * 0.6) / px * 0.55)), lon = LON0 + i / TW * (LON1 - LON0), lat = LAT1 - j / TH * (LAT1 - LAT0), n = fbm(lon * 9, lat * 9);
-    let c = mix([182, 164, 104], [160, 150, 92], n);                 // 黃土與乾草
-    if (h < 0.5) c = mix(c, [176, 172, 116], 0.5);                     // 平原的田
-    c = mix(c, [200, 170, 118], Math.min(1, slope * 1.6));            // 陡坡露出黃土
-    if (h > 1.6) c = mix(c, [146, 128, 100], Math.min(1, (h - 1.6) / 1.2));   // 高山偏灰褐
+    let c;
+    if (BS === 1) { c = h < 0.5 ? mix([128, 146, 84], [146, 156, 92], n) : mix([196, 168, 116], [176, 150, 100], n); if (h > 1.3) c = mix(c, [104, 112, 74], Math.min(1, (h - 1.3) / 0.8)); if (h > 2.4) c = mix(c, [150, 140, 126], Math.min(1, (h - 2.4) / 0.8)); c = mix(c, [206, 176, 128], Math.min(0.7, slope * 1.2)); }
+    else if (BS === 2) { const L = [[126, 164, 98], [168, 186, 112], [214, 204, 136], [214, 174, 112], [186, 136, 92], [150, 108, 80], [128, 96, 78], [236, 232, 222]], k2 = Math.max(0, Math.min(L.length - 1, Math.round((h - 0.12) / 0.36))); c = L[k2]; }
+    else if (BS === 3) { c = h < 0.5 ? [190, 214, 138] : h < 1.3 ? [226, 200, 122] : h < 2.2 ? [176, 136, 92] : [240, 232, 214]; }
+    else if (BS === 4) { c = [242, 234, 212]; }
+    else if (BS === 5) { c = [232, 228, 218]; }
+    else { c = mix([182, 164, 104], [160, 150, 92], n); if (h < 0.5) c = mix(c, [176, 172, 116], 0.5); c = mix(c, [200, 170, 118], Math.min(1, slope * 1.6)); if (h > 1.6) c = mix(c, [146, 128, 100], Math.min(1, (h - 1.6) / 1.2)); }
     img.data[k * 4] = c[0] * sh; img.data[k * 4 + 1] = c[1] * sh; img.data[k * 4 + 2] = c[2] * sh; img.data[k * 4 + 3] = 255;
   }
   return img;
@@ -79,17 +85,20 @@ const line = (c, pts) => { c.beginPath(); pts.forEach(([a, b], i) => (i ? c.line
 function hatch(c, pts, col) { c.save(); poly(c, pts); c.clip(); c.strokeStyle = col; c.lineWidth = 7; for (let x = -TH; x < TW; x += 22) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + TH, TH); c.stroke(); } c.restore(); }
 function paintBig(ph) {   // ph 0：切斷前；1：南陽、野王歸秦；2：韓上黨歸趙
   if (ph === PHASE) return; PHASE = ph; const c = bctx;
-  c.putImageData(BASEIMG, 0, 0); c.globalAlpha = 0.16;
+  c.putImageData(BASEIMG, 0, 0); c.globalAlpha = [0.16, 0.0, 0.1, 0.32, 0.5, 0.0][BS];
   for (const n in GEO.S) { c.fillStyle = COL[n]; poly(c, GEO.S[n]); if (n === '秦' && ph === 0) { CORR.forEach(([x, y], i) => (i ? c.lineTo(tl(x), tt(y)) : c.moveTo(tl(x), tt(y)))); c.closePath(); c.fill('evenodd'); } else c.fill(); }
   if (ph === 0) { c.fillStyle = COL.韓; poly(c, CORR); c.fill(); }
   c.fillStyle = ph >= 2 ? COL.趙 : COL.韓; poly(c, GEO.SD); c.fill();
-  if (ph >= 2) { c.globalAlpha = 0.28; hatch(c, GEO.SD, COL.韓); }
+  if (ph >= 2) { c.globalAlpha = BS === 1 || BS === 5 ? 0.35 : 0.28; hatch(c, GEO.SD, COL.韓); }
   c.globalAlpha = 1; c.lineJoin = 'round'; c.lineCap = 'round';
   // 河流：水面（深藍邊、淺藍心）
-  for (const n in GEO.R) { const w = n === '黃河' ? 9 : 5; c.strokeStyle = '#3f6f86'; c.lineWidth = w + 3; line(c, GEO.R[n]); c.stroke(); c.strokeStyle = '#6fa3bb'; c.lineWidth = w; line(c, GEO.R[n]); c.stroke(); }
+  for (const n in GEO.R) { const w = n === '黃河' ? 9 : 5; if (BS === 1 && n === '黃河') { c.strokeStyle = '#7a6440'; c.lineWidth = w + 3; line(c, GEO.R[n]); c.stroke(); c.strokeStyle = '#b8995e'; c.lineWidth = w; line(c, GEO.R[n]); c.stroke(); continue; } c.strokeStyle = '#3f6f86'; c.lineWidth = w + 3; line(c, GEO.R[n]); c.stroke(); c.strokeStyle = '#6fa3bb'; c.lineWidth = w; line(c, GEO.R[n]); c.stroke(); }
   // 國界：深色底線＋該國顏色（走廊與韓上黨的邊界依當時歸屬）
   const owner = { CORR: ph >= 1 ? '秦' : '韓', SD: ph >= 2 ? '趙' : '韓' };
-  const border = (pts, col) => { c.setLineDash([]); c.strokeStyle = 'rgba(40,28,16,.75)'; c.lineWidth = 6; poly(c, pts); c.stroke(); c.strokeStyle = col; c.lineWidth = 3.2; c.setLineDash([12, 6]); poly(c, pts); c.stroke(); c.setLineDash([]); };
+  const border = BS === 1 ? (pts, col) => { c.setLineDash([]); c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 5; poly(c, pts); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2.2; poly(c, pts); c.stroke(); }
+    : BS === 5 ? (pts, col) => { c.setLineDash([]); c.strokeStyle = col; c.lineWidth = 6; poly(c, pts); c.stroke(); }
+    : BS === 4 || BS === 3 ? (pts, col) => { c.setLineDash([]); c.strokeStyle = 'rgba(50,36,24,.85)'; c.lineWidth = 3; poly(c, pts); c.stroke(); }
+    : (pts, col) => { c.setLineDash([]); c.strokeStyle = 'rgba(40,28,16,.75)'; c.lineWidth = 6; poly(c, pts); c.stroke(); c.strokeStyle = col; c.lineWidth = 3.2; c.setLineDash([12, 6]); poly(c, pts); c.stroke(); c.setLineDash([]); };
   for (const n in GEO.S) border(GEO.S[n], COL[n]);
   border(CORR, COL[owner.CORR]); border(GEO.SD, COL[owner.SD]);
   // 太行道
@@ -111,16 +120,21 @@ function textSprite(text, o = {}) {   // 地圖上的大字（國名、地名）
 const at = (sp, lon, lat, up = 0.9) => { sp.position.set(bx(lon), BY(lon, lat) + up, bz(lat)); scene.add(sp); return sp; };
 function buildBig() {
   BASEIMG = baseImage(); BT = new THREE.CanvasTexture(bcv); BT.anisotropy = 4; paintBig(0);
-  const g = new THREE.PlaneGeometry(BW, BH, 240, Math.round(240 * BH / BW)); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
+  const SEG = BS === 3 ? 64 : 240, g = new THREE.PlaneGeometry(BW, BH, SEG, Math.round(SEG * BH / BW)); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, HB(112.6 + p.getX(i) / K, 36.4 - p.getZ(i) / K));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: BT })); m.position.set(OX, 0, 0); scene.add(m);
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: BT, flatShading: BS === 3 })); m.position.set(OX, 0, 0); scene.add(m);
+  if (BS === 4) {   // 山脈：沿著山脈的線排一列小山
+    const mg = new THREE.ConeGeometry(0.55, 1, 7); mg.translate(0, 0.5, 0); const sg = new THREE.ConeGeometry(0.2, 0.36, 7); sg.translate(0, 0.82, 0);
+    const MM = new THREE.InstancedMesh(mg, new THREE.MeshLambertMaterial({ color: 0x9c7a52, flatShading: true }), 900), SN = new THREE.InstancedMesh(sg, new THREE.MeshLambertMaterial({ color: 0xf2eee4, flatShading: true }), 900); let k = 0; const mx = new THREE.Matrix4();
+    for (const [L, amp, s] of MTS) for (let i = 0; i < L.length - 1; i++) { const [x1, y1] = L[i], [x2, y2] = L[i + 1], n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / 0.09)); for (let t = 0; t < n; t++) for (const off of [-1, 0, 1]) { if (k >= 900) break; const lon = x1 + (x2 - x1) * t / n + off * s * 0.9 * (Math.random() - 0.5) * 2, lat = y1 + (y2 - y1) * t / n + (Math.random() - 0.5) * 0.08; if (lon < LON0 + 0.1 || lon > LON1 - 0.1 || lat < LAT0 + 0.1 || lat > LAT1 - 0.1) continue; const hh = amp * (off ? 0.55 : 1) * (0.7 + Math.random() * 0.5); mx.makeScale(1 + hh * 0.25, hh, 1 + hh * 0.25); mx.setPosition(bx(lon), 0.12, bz(lat)); MM.setMatrixAt(k, mx); SN.setMatrixAt(k++, mx); } }
+    MM.count = SN.count = k; scene.add(MM); scene.add(SN); }
   HLC = document.createElement('canvas'); HLC.width = 600; HLC.height = Math.round(600 * TH / TW); HLT = new THREE.CanvasTexture(HLC);
   const hm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: HLT, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); hm.position.set(OX, 0.03, 0); hm.renderOrder = 2; scene.add(hm);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(BW, 3, BH), new THREE.MeshLambertMaterial({ color: 0x8a6e48 })); base.position.set(OX, -1.4, 0); scene.add(base);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(BW, 3, BH), new THREE.MeshLambertMaterial({ color: [0x8a6e48, 0x6e5a3e, 0x7a6a50, 0xb08a58, 0x9c8a6a, 0xcfcac0][BS] })); base.position.set(OX, -1.4, 0); scene.add(base);
   // 樹林：只長在丘陵與山坡，離河遠一點
-  const cone = new THREE.ConeGeometry(0.2, 0.62, 6); cone.translate(0, 0.31, 0); const cols = [0xa8702c, 0x7e8a3e, 0xc49a3a, 0x6b7a38], IM = cols.map(c => new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ color: c }), 260)), cnt = cols.map(() => 0), mx = new THREE.Matrix4();
-  for (let k = 0; k < 9000; k++) { const lon = LON0 + 0.1 + Math.random() * (LON1 - LON0 - 0.2), lat = LAT0 + 0.1 + Math.random() * (LAT1 - LAT0 - 0.2), h = HB(lon, lat); if (h < 0.75 || h > 2.6 || fbm(lon * 2.6, lat * 2.6) < 0.5) continue;
+  const TREES = BS === 0 || BS === 1 || BS === 3; const cone = new THREE.ConeGeometry(0.2, 0.62, BS === 3 ? 4 : 6); cone.translate(0, 0.31, 0); const cols = BS === 1 ? [0x4f6a36, 0x5e7a3c, 0x3f5a30, 0x6b7a38] : BS === 3 ? [0x5f9a46, 0x8cb04a, 0xd49a3a, 0x4a8a5a] : [0xa8702c, 0x7e8a3e, 0xc49a3a, 0x6b7a38], IM = cols.map(c => new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ color: c, flatShading: BS === 3 }), 260)), cnt = cols.map(() => 0), mx = new THREE.Matrix4();
+  for (let k = 0; k < (TREES ? 9000 : 0); k++) { const lon = LON0 + 0.1 + Math.random() * (LON1 - LON0 - 0.2), lat = LAT0 + 0.1 + Math.random() * (LAT1 - LAT0 - 0.2), h = HB(lon, lat); if (h < 0.75 || h > 2.6 || fbm(lon * 2.6, lat * 2.6) < 0.5) continue;
     let near = 9; for (const r in GEO.R) near = Math.min(near, dline(lon, lat, GEO.R[r])); if (near < 0.15) continue;
     const t = k % cols.length; if (cnt[t] >= 260) continue; const s = 0.7 + Math.random() * 0.6; mx.makeScale(s, s, s); mx.setPosition(bx(lon), h, bz(lat)); IM[t].setMatrixAt(cnt[t]++, mx); }
   IM.forEach((m, t) => { m.count = cnt[t]; m.instanceMatrix.needsUpdate = true; scene.add(m); });
@@ -336,5 +350,6 @@ addEventListener('unhandledrejection', e => { if (e.reason instanceof Abort) e.p
 buildBig(); G.depot('rD'); G.depot('bD'); mapNow = 'big'; layout(); cam = { ...CB0 }; $('sch').textContent = '揭曉';
 requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
 window.STORY = { SH, TOTAL, playFrom, setPlay, get cur() { return cur; }, get clock() { return clock; } };
-if (new URLSearchParams(location.search).get('autoplay')) { $('sstart').hidden = true; setPlay(true); playFrom(+new URLSearchParams(location.search).get('from') || 0); }
+if (new URLSearchParams(location.search).get('sample')) { $('sstart').hidden = true; $('sch').textContent = BSN[BS]; $('scap').textContent = '開場地圖' + BSN[BS] + '（可以拖動畫面轉視角、滾輪縮放）'; $('sdate').textContent = '韓上黨歸趙之後'; PHASE = -1; paintBig(2); }
+else if (new URLSearchParams(location.search).get('autoplay')) { $('sstart').hidden = true; setPlay(true); playFrom(+new URLSearchParams(location.search).get('from') || 0); }
 })();
