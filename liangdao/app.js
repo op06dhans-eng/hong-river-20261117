@@ -94,7 +94,7 @@ function reviewTable(fin) {
   return `<div class="scroll"><table><tr><th rowspan="2">回合</th><th colspan="3" class="tagR">紅軍</th><th colspan="3" class="tagB">藍軍</th></tr><tr><th>兵力</th><th>存糧</th><th>糧道</th><th>兵力</th><th>存糧</th><th>糧道</th></tr>
   ${fin.hist.map(h => `<tr><td>${h.turn}</td>${cell(h, 'red')}${cell(h, 'blue')}</tr>`).join('')}</table></div>`;
 }
-const STORYBTN = window.LD_BUNDLED ? '' : '<div class="row" style="margin:8px 0"><button class="btn go" data-story="1">▶ 播放講解動畫（長平之戰，約 4 分鐘）</button></div>';
+const STORYBTN = window.LD_BUNDLED ? '' : '<div class="row" style="margin:8px 0"><button class="btn go" data-story="1">▶ 播放講解動畫</button></div>';
 const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元前 260 年）</h2>${STORYBTN}
 <p><span class="tagR">紅軍是秦軍</span>，<span class="tagB">藍軍是趙軍</span>。兩軍在長平築壘對峙。趙將廉頗堅壁不出，秦軍攻不下來；趙王嫌他怯戰，改派趙括。趙括一到就出壘進攻。</p>
 <p>秦將白起假裝敗退，把趙軍引到秦軍壁壘前，另外派出兩支奇兵：<b>二萬五千人繞到趙軍背後，五千騎兵插進趙軍與壁壘之間</b>，趙軍被切成兩段，糧道斷絕。秦王聽說趙軍糧道已斷，親自到河內，徵發十五歲以上的男子全數趕赴長平，攔截趙國的援軍與糧食。</p>
@@ -194,7 +194,7 @@ const V3 = (() => {
 // 講解動畫：蓋滿整個畫面的內嵌框，右上角可關閉
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-story]')) return; stopPlayback();
-  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe src="scene.html?story=1&v=26" title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>';
+  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe src="scene.html?story=1&v=27" title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>';
   document.body.appendChild(ov); ov.querySelector('#storyx').onclick = () => ov.remove();
 });
 function renderMap(o) { mapbox.innerHTML = o ? boardSvg(o) : ''; V3.push(o); }

@@ -394,7 +394,7 @@ const TOTAL = SH.reduce((t, s) => t + s.dur, 0) + 9000;
 const ui = document.createElement('div'); ui.id = 'story';
 ui.innerHTML = `<div id="sfade"></div><div id="shead"><span id="sch"></span><span id="sdate"></span></div>
 <div id="sbot"><div id="scap"></div><div id="sctl"><button data-s="prev" title="上一段">⏮</button><button data-s="play" id="splay">⏸</button><button data-s="next" title="下一段">⏭</button><div id="sbar"></div><span id="snum"></span></div></div>
-<div id="sstart"><div class="sbox"><h1>長平之戰：講解動畫</h1><p>沒有配音，只有字幕，約 ${Math.round(TOTAL / 60000 * 2) / 2} 分鐘。依〈長平之戰：文字搭配地圖的解說〉的來龍去脈。</p><p class="sm">可以隨時暫停、跳到上一段或下一段，也可以拖動畫面轉視角。</p><button data-s="start">▶ 開始播放</button></div></div>
+<div id="sstart"><div class="sbox"><h1>長平之戰</h1><button data-s="start">▶ 開始播放</button></div></div>
 <div id="send" hidden><div class="sbox"><h1>誰先搶一步切斷、或至少影響敵方的糧道，就有更大的機會贏得戰爭。</h1>
 <p class="sm">資料：《中國歷代戰爭史》第三卷第十三章第六節（頁 199–203，附圖六十四、六十五）；《史記‧白起王翦列傳》。地圖都是示意圖。</p><button data-s="again">↺ 從頭再看一次</button></div></div>`;
 document.body.appendChild(ui);
