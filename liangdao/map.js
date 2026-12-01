@@ -4,7 +4,7 @@ const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const pos = n => { const p = NODES[n]; return [p.x, p.y]; };
-const CUTPOS = { rR2: [0, 34], rR1: [0, 34], bR2: [72, -2], bR1: [0, 34] }, SUPPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [0, -32], bR1: [0, 34] };
+const CUTPOS = { rR2: [0, 34], rR1: [0, 34], bR2: [72, -2], bR1: [0, 34] }, SUPPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [0, -32], bR1: [0, 34] }, SUPCAMP = { red: [0, -48], blue: [0, 72] };   // 「糧車進本陣」的牌子放在本陣上方，不壓到本陣的名字
 // 棋子旁的小標籤（築壘中／被孤立）放哪裡：地名在上方的點位放下面，其餘放上面；糧道附近另外錯開
 const TAGPOS = n => ({ rR2: [46, -20], rR1: [48, -18], bR2: [-46, -18], bR1: [46, -6] }[n] || (NODES[n].lab[1] < 0 ? [0, 27] : [0, -25]));   // 「糧道被截」標籤與糧車演出字幕的位置
 const man = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><line x1="4" y1="-12" x2="4" y2="6" stroke="${c}" stroke-width="1.2"/><circle cx="0" cy="-7" r="3" fill="${c}"/><path d="M-3.6 6 L-2.6 -3.6 L2.6 -3.6 L3.6 6 Z" fill="${c}"/></g>`;
@@ -112,7 +112,7 @@ export async function playEvents(box, steps, cap, ctl, draw) {
         const g = add(cartG(0, 0, 1.25));
         for (let j = 0; j < stop && !ctl.stop; j++) await tween(420, k => g.setAttribute('transform', `translate(${(chain[j][0] + (chain[j + 1][0] - chain[j][0]) * k * (j + 1 === stop && !m.open ? .62 : 1)).toFixed(1)},${(chain[j][1] + (chain[j + 1][1] - chain[j][1]) * k * (j + 1 === stop && !m.open ? .62 : 1)).toFixed(1)})`), ctl);
         svgOf().querySelectorAll('.cutpill').forEach(el => el.remove());   // 演出字幕會寫同一件事，先拿掉靜態標籤免得疊字
-        if (m.open) burst(CAMP[sd], '糧車進本陣', '#1d7a46', 40); else burst(m.at, m.starve ? `斷糧第 ${m.starve} 回合` : `糧車被攔下，存糧剩 ${m.stock}`, '#a01414', (SUPPOS[m.at] || [0, 34])[1], (SUPPOS[m.at] || [0, 34])[0]);
+        if (m.open) burst(CAMP[sd], '糧車進本陣', '#1d7a46', SUPCAMP[sd][1], SUPCAMP[sd][0]); else burst(m.at, m.starve ? `斷糧第 ${m.starve} 回合` : `糧車被攔下，存糧剩 ${m.stock}`, '#a01414', (SUPPOS[m.at] || [0, 34])[1], (SUPPOS[m.at] || [0, 34])[0]);
       }
     }
     await ctl.wait(1400 + Math.min(2800, st.t.length * 36));
