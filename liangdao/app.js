@@ -194,7 +194,7 @@ const V3 = (() => {
 // 講解動畫：蓋滿整個畫面的內嵌框，右上角可關閉
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-story]')) return; stopPlayback();
-  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe src="scene.html?story=1&v=21" title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>';
+  const ov = document.createElement('div'); ov.id = 'storyov'; ov.innerHTML = '<iframe src="scene.html?story=1&v=22" title="長平之戰講解動畫" allowfullscreen></iframe><button id="storyx">✕ 關閉動畫</button>';
   document.body.appendChild(ov); ov.querySelector('#storyx').onclick = () => ov.remove();
 });
 function renderMap(o) { mapbox.innerHTML = o ? boardSvg(o) : ''; V3.push(o); }
