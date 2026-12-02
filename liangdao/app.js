@@ -123,8 +123,11 @@ function rulesHtml(c) {
   <li><b>視野</b>：所有部隊都只看得到<b>相鄰一格</b>：兩軍靠近了才看得到彼此。<b>地圖上的灰影加問號（立體地圖是變暗的地方）＝戰爭之霧，須待我軍前往該處，方能掌握該區域的敵情動態。</b>自己的糧道在哪裡被截，一定會知道。</li>
   <li><b>勝負</b>：攻進對方本陣；或對方斷糧潰散、全軍覆沒。打滿 ${c.turns} 回合都沒發生，就比<b>誰卡住對方糧道的回合數多</b>；一樣多（或都沒卡到）再比剩下的兵力；兵力也一樣就平手。</li></ul>`;
 }
+// 給同學掃的網址。在老師電腦上直接打開 HTML 檔時（網址是 file://），手機掃不到那個位置：條碼一律改指向網路版，房號照用
+const ONLINE = 'https://op06dhans-eng.github.io/hong-river-20261117/liangdao/', WEBOK = /^https?:$/.test(location.protocol);
+function joinUrl(r) { return `${WEBOK ? location.origin + location.pathname : ONLINE}?role=${r}&room=${room}${WEBOK ? LQ : ''}`; }
 function qrBlock(list = [['red', '紅軍'], ['blue', '藍軍'], ['screen', '投影畫面']], cls = '') {
-  const base = location.origin + location.pathname, url = r => `${base}?role=${r}&room=${room}${LQ}`;
+  const url = joinUrl;
   const qr = t => { try { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 3, margin: 1, scalable: true }); } catch (e) { return ''; } };
   return `<div class="qr ${cls}">${list.map(([r, n]) => `<div><b class="${r === 'red' ? 'tagR' : r === 'blue' ? 'tagB' : ''}">${n}</b>${qr(url(r))}<a href="${url(r)}" target="_blank">${esc(url(r))}</a></div>`).join('')}</div>`;
 }
@@ -266,7 +269,7 @@ if (role === 'ref') {
     hud.innerHTML = over ? `<div class="res">${esc(g.result)}</div>` : '';
     $('#mapwrap').style.display = lobby ? 'none' : ''; $('#main').style.display = lobby ? 'block' : '';
     if (lobby) {
-      const st = s => `<div><b class="${s === 'red' ? 'tagR' : 'tagB'}">${SN[s]}　${valid(s) ? '✓ 已送出命令' : '還在討論…'}</b></div>`, scr = `${location.origin}${location.pathname}?role=screen&room=${room}${LQ}`;
+      const st = s => `<div><b class="${s === 'red' ? 'tagR' : 'tagB'}">${SN[s]}　${valid(s) ? '✓ 已送出命令' : '還在討論…'}</b></div>`, scr = joinUrl('screen');
       tabsEl.innerHTML = '';
       pane.innerHTML = `<div class="card"><h2>掃條碼加入（房號 ${room}）</h2><p class="sub">每一組用一台手機或平板，掃自己那一隊的條碼。<b>這個畫面可以給全班看</b>，不會顯示雙方的部隊和糧道。</p>${qrBlock([['red', '紅軍'], ['blue', '藍軍']], 'big')}
           <p class="sub" style="margin:12px 0 0">要把戰況投影給全班看：<a href="${scr}" target="_blank">開啟投影畫面</a>（另開分頁；不會洩漏部隊位置和還沒被發現的糧道）。${LOCAL ? '（單機測試：請在同一個瀏覽器開這些連結。）' : ''}</p></div>
