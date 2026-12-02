@@ -323,12 +323,12 @@ function build(idx) {
       const rk = st.known ? [...st.known].sort().join() : 'all'; if (rk !== rkKey) { rkKey = rk; RK = st.known ? new Set(st.known) : null; if (tm.map) tm.map.dispose(); tm.map = terrainTexture(S); tm.needsUpdate = true; }
       if (!RK || RK.has('rR1')) depot('rD'); if (!RK || RK.has('bR1')) depot('bD');
       for (const [a, b] of ROADS) { if (hidRoad(a, b)) continue; const sd = a[0] === 'r' ? 'red' : 'blue', at = st.cut && st.cut[sd], seg = a.endsWith('D') || b.endsWith('D') ? 0 : a.endsWith('C') || b.endsWith('C') ? 2 : 1; if (at && seg >= (at.endsWith('R1') ? 1 : 2)) continue; const [x1, z1] = ND[a], [x2, z2] = ND[b]; cart((x1 + x2) / 2 + 0.2, (z1 + z2) / 2 + 0.2, Math.atan2(-(z2 - z1), x2 - x1)); }
-      const out = { red: {}, blue: {} }; for (const od of st.orders || []) { const t = (out[od.side][od.from] = out[od.side][od.from] || { inf: 0, cav: 0 }); t.inf += od.inf; t.cav += od.cav; }
+      const out = { red: {}, blue: {} }; for (const od of (st.keep ? [] : st.orders || [])) { const t = (out[od.side][od.from] = out[od.side][od.from] || { inf: 0, cav: 0 }); t.inf += od.inf; t.cav += od.cav; }
       for (const side of ['red', 'blue']) for (const node in (st.units[side] || {})) { const u = st.units[side][node], m = out[side][node] || { inf: 0, cav: 0 }, ni = Math.max(0, u.inf - m.inf), nc = Math.max(0, u.cav - m.cav); if (ni + nc <= 0 || !ND[node]) continue;
-        squad(side, node, ni, nc, { dug: !!u.dug && isRoad(node), flag: node.endsWith('C') }); badge2(side, node, ni, nc, u.iso ? '被孤立' : isRoad(node) ? (u.dug ? '有壘' : '築壘中') : ''); }
+        squad(side, node, ni, nc, { dug: !!u.dug && isRoad(node), flag: node.endsWith('C') }); badge2(side, node, ni, nc, u.iso ? '被孤立' : isRoad(node) ? (u.dug ? '有防禦工事' : '構築工事中') : ''); }
       for (const side of ['red', 'blue']) { const at = st.cut && st.cut[side]; if (at && !st.quiet && (!RK || RK.has(at))) note(at, '糧道被截', '#a01414', 7.4); }
       if (st.sel) ring(st.sel, 0xffd21f, 0.62); for (const n of st.targets || []) ring(n, 0xfff06a, 0.5, true);
-      for (const od of st.orders || []) { orderArrow(od.side, [od.from, ...od.path], [od.inf ? '步卒 ' + od.inf : '', od.cav ? '騎兵 ' + od.cav : ''].filter(Boolean).join('　')); badge2(od.side, od.path[od.path.length - 1], od.inf, od.cav, '', 0.6, 1.7); }
+      for (const od of st.orders || []) { orderArrow(od.side, [od.from, ...od.path], [od.inf ? '步卒 ' + od.inf : '', od.cav ? '騎兵 ' + od.cav : ''].filter(Boolean).join('　')); if (!st.keep) badge2(od.side, od.path[od.path.length - 1], od.inf, od.cav, '', 0.6, 1.7); }
       dyn = scene.children.slice(n0);
       LIT.length = 0; if (st.see) { for (const n of st.see) if (ND[n]) LIT.push([ND[n][0], ND[n][1], 1]); if (st.pov) { const d = ND[st.pov === 'red' ? 'rD' : 'bD']; LIT.push([d[0], d[1], 1]); } }
       fogDraw(); dimAll(); frame(); };

@@ -1,5 +1,5 @@
 // 電腦對手：只用自己這一方看得到的資訊（和真人玩家一樣）下令
-import * as R from './rules.js?v=15';
+import * as R from './rules.js?v=16';
 const cnt = u => (u ? u.inf + u.cav : 0);
 function path(a, b) { if (a === b) return []; const prev = { [a]: null }, q = [a]; while (q.length) { const x = q.shift(); for (const y of R.ADJ[x]) if (!(y in prev)) { prev[y] = x; if (y === b) { const p = [y]; let k = x; while (k !== a) { p.unshift(k); k = prev[k]; } return p; } q.push(y); } } return []; }
 // 奇兵路線（終點是敵方糧道）：near＝截遠段，deep＝截近段（只派騎兵）

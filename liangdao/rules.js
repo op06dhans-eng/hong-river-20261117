@@ -1,13 +1,13 @@
 // 無名之戰（二）．糧道 —— 棋盤版規則（純邏輯）
 // 兩軍隔著河谷築壘對峙；各自的糧食沿著「遠段→近段→本陣」這條糧道運上來。
 // 部隊像棋子一樣在點位之間移動：敵軍站上糧道，糧就運不到；斷糧久了全軍潰散。
-export const VERSION = 14;
+export const VERSION = 15;
 export const DEFAULTS = {
   inf: 8, cav: 2,      // 步卒、騎兵（單位數）
   turns: 12,           // 回合上限
   stock: 2,            // 本陣存糧（回合），也是上限
   starve: 3,           // 斷糧後再撐幾回合就潰散
-  fort: 2,             // 有壘可守（本陣，或原地駐守滿一回合）的防守倍數
+  fort: 2, campFort: 3,             // 有壘可守（本陣，或原地駐守滿一回合）的防守倍數
   ford: 0.5,           // 人在河谷裡（低處）的戰力
   hungry: 0.5,         // 斷糧時的戰力
   sightInf: 1, sightCav: 1,   // 只看得到相鄰一格：兩軍靠近（遭遇）才看得到彼此
@@ -96,8 +96,8 @@ export function resolveTurn(prev, ordersIn, lean = false) {
   const U = (s, n) => (g.u[s][n] ||= { inf: 0, cav: 0 });
   const add = (s, n, i, c) => { const u = U(s, n); u.inf += i; u.cav += c; };
   const lose = (grp, k) => { const di = Math.min(k, grp.inf); grp.inf -= di; const dc = Math.min(k - di, grp.cav); grp.cav -= dc; g.lost[grp.side] += di + dc; return di + dc; };
-  const power = (s, n, i, c, defending, hg) => (i + c) * (hg ? cfg.hungry : 1) * (isFord(n) ? cfg.ford : 1) * (defending && hasDug(g, s, n) ? cfg.fort : 1);
-  const why = (s, n, defending) => [defending && hasDug(g, s, n) ? `有壘 ×${cfg.fort}` : '', isFord(n) ? `人在河谷低處 ×${cfg.ford}` : '', H(s, n) ? `${iso0[s][n] && !hungry[s] ? '被孤立、' : ''}斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、');
+  const power = (s, n, i, c, defending, hg) => (i + c) * (hg ? cfg.hungry : 1) * (isFord(n) ? cfg.ford : 1) * (defending && hasDug(g, s, n) ? (n === CAMP[s] ? (cfg.campFort || cfg.fort) : cfg.fort) : 1);
+  const why = (s, n, defending) => [defending && hasDug(g, s, n) ? `有防禦工事 ×${n === CAMP[s] ? (cfg.campFort || cfg.fort) : cfg.fort}` : '', isFord(n) ? `人在河谷低處 ×${cfg.ford}` : '', H(s, n) ? `${iso0[s][n] && !hungry[s] ? '被孤立、' : ''}斷糧 ×${cfg.hungry}` : ''].filter(Boolean).join('、');
   const battles = [];
   // 先看到，才會打：出發時就看得到那裡有敵軍，走過去才算進攻；半路才撞見的，先停下來、不交戰，下一回合再決定
   const knew = (s, n) => sight0[s].has(n) && (startHad[other(s)][n] || 0) > 0;

@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
-import * as R from './rules.js?v=15';
-import { boardSvg, playEvents } from './map.js?v=19';
-import * as B from './bots.js?v=15';
+import * as R from './rules.js?v=16';
+import { boardSvg, playEvents } from './map.js?v=20';
+import * as B from './bots.js?v=16';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -88,6 +88,7 @@ const units = (i, c) => [i ? `步卒 ${i}` : '', c ? `騎兵 ${c}` : ''].filter(
 const repList = lines => (lines.length ? `<ul class="rep">${lines.map(l => `<li>${esc(l.t)}</li>`).join('')}</ul>` : '<div class="sub">這一回合沒有戰事。</div>');
 const noMoves = lines => lines.filter(l => !(l.m && l.m.k === 'move'));
 const sacks = (n, cap) => `<span class="grain">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+const ordHtml = (o, lab, side) => `<span class="ofrom">${esc(lab(o.from))}</span> ${o.path.length > 1 ? `<span class="ovia">經 ${esc(lab(o.path[0]))}</span> ` : ''}<span class="oarrow ${side === 'red' ? 'tagR' : 'tagB'}">➜</span> <b class="odest">${esc(lab(o.path[o.path.length - 1]))}</b> <span class="ounits ${side}">${esc(units(o.inf, o.cav))}</span>`;
 const ordText = o => `${R.nodeName(o.from)} → ${o.path.map(R.nodeName).join(' → ')}：${units(o.inf, o.cav)}`;
 function reviewTable(fin) {
   const cell = (h, s) => `<td class="${s[0]}">${h.left[s]}</td><td>${h.stock[s]}</td><td>${h.cut[s] ? '被截：' + R.nodeName(h.cut[s]) : '暢通'}</td>`;
@@ -104,12 +105,12 @@ const REVEAL = `<div class="card"><h2>這一仗的原型：長平之戰（西元
 <li>棋盤是照這一仗的態勢畫的：紅軍壁壘在西、藍軍壁壘在東，中間是丹水河谷；「前哨高地」相當於高平一帶，北路是秦軍左翼二萬五千人繞行的方向，南路是右翼五千騎兵插入的方向，東路是秦王增援軍北上攔截的方向。</li>
 <li>截糧要有條件：敢分兵、有跑得快的騎兵、看得到敵情、本陣還要留夠兵力，免得被對方趁虛而入。</li>
 <li>出壘的部隊最怕背後被抄：趙軍主力就是被五千騎兵隔在壁壘外面，回不了本陣、拿不到糧。遊戲裡「被孤立」演的就是這件事。</li>
-<li>被截的一方只有兩條路：趁對方還沒築好壘趕快打通糧道，或趁還有力氣突圍。餓了才動手，戰力只剩一半。</li></ul></div>`;
+<li>被截的一方只有兩條路：趁對方還沒完成防禦工事趕快打通糧道，或趁還有力氣突圍。餓了才動手，戰力只剩一半。</li></ul></div>`;
 function rulesHtml(c) {
   return `<ul class="rep">
   <li><b>部隊</b>：雙方各有步卒 ${c.inf}、騎兵 ${c.cav}，一開始都在本陣。步卒一回合走一格；<b>只派騎兵</b>時一回合可以走兩格（騎兵和步卒一起走，就跟著步卒走一格）。</li>
   <li><b>地圖</b>：左邊是西、右邊是東。紅軍本陣在西，藍軍本陣在東。兩軍之間有三條路：正面穿過河谷、北路翻山嶺、南路沿河谷南岸（再往東還能繞到藍軍本陣背後）。</li>
-  <li><b>糧道</b>：糧車每一回合從後方糧倉出發，經過糧道上的兩個點進本陣（地圖上畫成黃色大路）。<b>敵軍只要站在其中一個點上，糧就進不來。</b>兩個點效果一樣，差別在好不好守：緊貼本陣的那一格，守方下一回合就能反擊；離本陣 2 格的那一格，援兵要走 2 回合才到，截糧的一方來得及築壘。</li>
+  <li><b>糧道</b>：糧車每一回合從後方糧倉出發，經過糧道上的兩個點進本陣（地圖上畫成黃色大路）。<b>敵軍只要站在其中一個點上，糧就進不來。</b>兩個點效果一樣，差別在好不好守：緊貼本陣的那一格，守方下一回合就能反擊；離本陣 2 格的那一格，援兵要走 2 回合才到，截糧的一方來得及完成防禦工事。</li>
   <li><b>找糧道</b>：自己的糧道一開始就看得到。<b>敵方的糧道沒有標示</b>，要派兵走到它旁邊那一格、看到糧車經過才會標出來；第 ${c.scout} 回合結束還沒找到，斥候會回報。</li>
   <li><b>存糧</b>夠吃 ${c.stock} 回合。糧道被截，每回合少 1；吃完後全軍<b>挨餓，戰力減半</b>；再斷糧 ${c.starve} 回合全軍潰散。糧道打通就恢復。</li>
   <li><b>被孤立、糧道不通</b>：一支部隊和自己的本陣之間被敵軍擋住、沒有別的路可以回去，糧就送不到：<b>戰力減半</b>，連續 ${c.iso} 回合沒打通就潰散（棋子上會標「被孤立」）。出擊前先看背後有沒有可能被抄。</li>
@@ -117,9 +118,9 @@ function rulesHtml(c) {
   <li><b>不期而遇</b>：雙方<b>同時趕到同一個沒有人的點位</b>，躲不掉，當場打一場遭遇戰，人多的占住那裡；人數一樣就各折 1、各自退回。</li>
   <li><b>路上相遇</b>：相鄰、看得到彼此的兩支部隊<b>互相往對方的位置走</b>，會在半路撞上打一場；不論輸贏，雙方都退回出發的地方。只有一方往前、另一方離開，就不會打（前進的一方撲空）。</li>
   <li><b>交戰</b>：走進<b>看得到敵軍</b>的點位就開打，比戰力（人數）。多的一方贏；輸的折損一半並敗退。贏的一方如果對手戰力達到自己的一半，也折損 1 個單位。平手時進攻方退回，雙方各折 1。進攻輸了退回出發的地方；防守輸了退到旁邊沒有敵軍的點位，<b>四周都是敵軍、無路可退就全數潰散</b>。</li>
-  <li><b>有壘 ×${c.fort}</b>：本陣永遠有壘。<b>糧道上的點位</b>（自己的或敵人的都算），原地守滿一回合就築好壘（棋子外面多一圈柵欄）；剛到的部隊沒有壘，棋子旁會標「築壘中」：這時去打它，它還沒有加成。</li>
-  <li><b>河谷</b>：站在河谷低處的部隊，以及從河谷往上進攻的部隊，戰力減半；河谷裡也不能築壘。</li>
-  <li><b>視野</b>：所有部隊都只看得到<b>相鄰一格</b>：兩軍靠近了才看得到彼此。地圖上變暗（平面地圖是灰影加問號）的地方看不到。自己的糧道在哪裡被截，一定會知道。</li>
+  <li><b>防禦工事</b>：本陣永遠有防禦工事，守軍戰力 ×${c.campFort || c.fort}。<b>只有糧道上的點位</b>（自己的或敵人的都算）能建：部隊在那裡停留滿一回合，就完成防禦工事，守軍戰力 ×${c.fort}（棋子外面多一圈柵欄）；其他點位不會建。剛到糧道的部隊還沒完成，棋子旁會標「構築工事中」：這時去打它，它還沒有加成。</li>
+  <li><b>河谷</b>：站在河谷低處的部隊，以及從河谷往上進攻的部隊，戰力減半；河谷裡也不能建防禦工事。</li>
+  <li><b>視野</b>：所有部隊都只看得到<b>相鄰一格</b>：兩軍靠近了才看得到彼此。<b>地圖上的灰影加問號（立體地圖是變暗的地方）＝戰爭之霧，須待我軍前往該處，方能掌握該區域的敵情動態。</b>自己的糧道在哪裡被截，一定會知道。</li>
   <li><b>勝負</b>：攻進對方本陣；或對方斷糧潰散、全軍覆沒。打滿 ${c.turns} 回合都沒發生，就比<b>誰卡住對方糧道的回合數多</b>；一樣多（或都沒卡到）再比剩下的兵力；兵力也一樣就平手。</li></ul>`;
 }
 function qrBlock(list = [['red', '紅軍'], ['blue', '藍軍'], ['screen', '投影畫面']], cls = '') {
@@ -169,11 +170,11 @@ const V3 = (() => {
   if (can) $('#top').insertBefore(btn, $('#net'));
   const post = m => { try { fr && fr.contentWindow.postMessage({ ld: 1, ...m }, '*'); } catch (e) { } };
   const toState = o => ({ pov: o.see ? o.bottom : '', units: o.units, see: o.see ? [...o.see] : null, known: o.knownRoad ? [...o.knownRoad] : null, cut: o.cut || {}, sel: o.sel || null, targets: o.targets || [],
-    orders: (o.orders || []).map(x => ({ side: x.side, from: x.from, path: x.path, inf: x.inf, cav: x.cav })) });
+    orders: (o.orders || []).map(x => ({ side: x.side, from: x.from, path: x.path, inf: x.inf, cav: x.cav })), keep: !!o.keepUnits });
   const flush = () => { if (!on || !ready || hold || !last) return; const j = JSON.stringify(last); if (j === sent) return; sent = j; post({ t: 'state', st: last }); };
   const sync = () => {
     btn.textContent = on ? '切到平面' : '切到立體'; document.body.classList.toggle('v3on', on); box.hidden = !on || !shown;
-    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=31'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
+    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=32'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
   };
   const fail = () => { if (!on) return; on = false; clearTimeout(tmr); clearTimeout(dog); if (fr) { fr.remove(); fr = null; } sync(); toast('立體地圖沒有載入成功，已改用平面地圖', '#52606d'); const f = onPlayed; onPlayed = null; f && f(false); };
   btn.onclick = () => { if (onPlayed) return toast('演出中，等這一回合播完再切換', '#52606d'); on = !on; try { localStorage.setItem('ld:view', on ? '3d' : '2d'); } catch (e) { } sent = ''; sync(); flush(); };
@@ -231,7 +232,7 @@ if (role === 'ref') {
   const draw = stage => {
     const b = stage === 'before' && before, arrows = [];
     if (!playing && g.status === 'playing') for (const s of ['red', 'blue']) if (valid(s)) for (const o of R.sanitize(g, s, ord[s].o)) arrows.push({ side: s, ...o });
-    renderMap({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: b ? { red: before.red, blue: before.blue } : { red: withDug(g, 'red'), blue: withDug(g, 'blue') }, see: null, cut: b ? before.cut : g.cut, allCarts: true, orders: arrows, hot: false });
+    renderMap({ bottom: 'red', mineName: '紅軍', foeName: '藍軍', units: b ? { red: before.red, blue: before.blue } : { red: withDug(g, 'red'), blue: withDug(g, 'blue') }, see: null, cut: b ? before.cut : g.cut, allCarts: true, orders: arrows, keepUnits: true, hot: false });
   };
   // 戰場重播：用每一回合存下來的命令，從開局重新算一遍，一回合一回合演給全班看（先看雙方的命令，再看行軍、交戰與結果）
   let rp = null;
@@ -372,13 +373,13 @@ if (role === 'red' || role === 'blue') {
   const cutOff = () => !!(v.mine[sel] && v.mine[sel].iso), mult = () => (v.stock <= 0 || cutOff() ? v.cfg.hungry : 1);
   const destNote = n => {
     const c = v.cfg, e = v.enemy[n], notes = [], myP = (pick.inf + pick.cav) * mult() * (R.isFord(sel) ? c.ford : 1); let warn = false;
-    if (e) { const d = (e.inf + e.cav) * (e.dug ? c.fort : 1) * (R.isFord(n) ? c.ford : 1); notes.push(`有敵軍 ${units(e.inf, e.cav)}${e.dug ? '（有壘）' : ''}，守方戰力約 ${f(d)}；你派去的戰力 ${f(myP)}${R.isFord(sel) ? '（從河谷往上攻減半）' : ''}${v.stock <= 0 ? '（挨餓減半）' : cutOff() ? '（被孤立、挨餓減半）' : ''}：${myP > d ? '打得下來' : '打不下來，會折損一半'}`); warn = myP <= d; }
+    if (e) { const d = (e.inf + e.cav) * (e.dug ? (n === R.CAMP[foe] ? (c.campFort || c.fort) : c.fort) : 1) * (R.isFord(n) ? c.ford : 1); notes.push(`有敵軍 ${units(e.inf, e.cav)}${e.dug ? '（有防禦工事）' : ''}，守方戰力約 ${f(d)}；你派去的戰力 ${f(myP)}${R.isFord(sel) ? '（從河谷往上攻減半）' : ''}${v.stock <= 0 ? '（挨餓減半）' : cutOff() ? '（被孤立、挨餓減半）' : ''}：${myP > d ? '打得下來' : '打不下來，會折損一半'}`); warn = myP <= d; }
     else if (!v.see.includes(n)) notes.push('看不到那裡有沒有敵軍');
     if (R.isFord(n)) notes.push('進入河谷：在河谷低處戰力減半');
-    if (n === R.ROAD[foe][1] && knows(n)) notes.push('敵方糧道（緊貼敵方本陣的一格）：站上去敵軍就斷糧。但敵軍下一回合就能出兵反擊，你還來不及築壘');
-    if (n === R.ROAD[foe][0] && knows(n)) notes.push('敵方糧道（離敵方本陣 2 格的一格）：站上去敵軍就斷糧。敵軍援兵要走 2 回合才到，你有時間築壘');
+    if (n === R.ROAD[foe][1] && knows(n)) notes.push('敵方糧道（緊貼敵方本陣的一格）：站上去敵軍就斷糧。但敵軍下一回合就能出兵反擊，你還來不及完成防禦工事');
+    if (n === R.ROAD[foe][0] && knows(n)) notes.push('敵方糧道（離敵方本陣 2 格的一格）：站上去敵軍就斷糧。敵軍援兵要走 2 回合才到，你有時間完成防禦工事');
     if (R.ROAD[me].includes(n)) notes.push('我方糧道：派兵守在這裡，敵軍就不容易站上來');
-    if (n === R.CAMP[foe]) notes.push('敵方本陣：攻下來就贏了，但守軍有壘 ×' + c.fort);
+    if (n === R.CAMP[foe]) notes.push('敵方本陣：攻下來就贏了，但本陣有防禦工事，守軍戰力 ×' + (c.campFort || c.fort));
     return { t: notes.join('；'), warn };
   };
   const draw = stage => {
@@ -405,43 +406,44 @@ if (role === 'red' || role === 'blue') {
     }
     const lock = sent(); let h = '';
     if (playing) { tabsEl.innerHTML = ''; pane.innerHTML = ''; bar.style.display = 'none'; return; }
-    const alert = v.cut ? `<div class="alert">糧道在「${label(v.cut)}」被敵軍截斷！${v.stock > 0 ? `存糧只剩 ${v.stock} 回合。` : `已經斷糧，再 ${c.starve - v.starve} 回合全軍潰散。`}派兵把那個點打下來，糧道才會通。</div>` : v.cutting ? `<div class="hint good" style="margin:0 0 5px">你們正截住敵軍糧道（${label(v.cutting)}）。留在原地滿一回合就築好壘，更難被趕走。</div>` : '';
+    const alert = v.cut ? `<div class="alert">糧道在「${label(v.cut)}」被敵軍截斷！${v.stock > 0 ? `存糧只剩 ${v.stock} 回合。` : `已經斷糧，再 ${c.starve - v.starve} 回合全軍潰散。`}派兵把那個點打下來，糧道才會通。</div>` : v.cutting ? `<div class="hint good" style="margin:0 0 5px">你們正截住敵軍糧道（${label(v.cutting)}）。在那裡停留滿一回合，就會完成防禦工事（防守戰力加倍），更難被趕走。</div>` : '';
     if (sel && !lock) {
       const r = remain(sel), u = v.mine[sel], tg = reach();
       const mine = orders.map((o, i) => [o, i]).filter(([o]) => o.from === sel);
       const leftAfter = r.inf + r.cav - pick.inf - pick.cav;
       tabsEl.innerHTML = '';
-      h = `${alert}<div class="card"><h2>${r.inf + r.cav > 0 ? `${label(sel)}：這裡還有 ${units(r.inf, r.cav)}${u.dug ? '（有壘）' : ''}` : `${label(sel)}：這裡的部隊都已經下令`}</h2>
+      h = `${alert}<div class="card"><h2>${r.inf + r.cav > 0 ? `${label(sel)}：這裡還有 ${units(r.inf, r.cav)}${u.dug ? '（有防禦工事）' : ''}` : `${label(sel)}：這裡的部隊都已經下令`}</h2>
         ${r.inf + r.cav > 0 ? `<div class="step"><div class="lab">派出步卒<div class="sub">一回合走一格</div></div><div class="ctl"><button data-p="inf" data-d="-1" ${pick.inf <= 0 ? 'disabled' : ''}>−</button><b>${pick.inf}</b><button data-p="inf" data-d="1" ${pick.inf >= r.inf ? 'disabled' : ''}>＋</button></div></div>
         <div class="step"><div class="lab">派出騎兵<div class="sub">只派騎兵時一回合可走兩格</div></div><div class="ctl"><button data-p="cav" data-d="-1" ${pick.cav <= 0 ? 'disabled' : ''}>−</button><b>${pick.cav}</b><button data-p="cav" data-d="1" ${pick.cav >= r.cav ? 'disabled' : ''}>＋</button></div></div>
-        ${pick.inf + pick.cav <= 0 ? '<div class="hint">先用 ＋ 選要派幾個，再選目的地。不派的就留在原地駐守。</div>' : `<div class="hint ${sel === R.CAMP[me] && leftAfter <= 0 ? 'bad' : ''}">${sel === R.CAMP[me] && leftAfter <= 0 ? '本陣會沒有人守——敵軍一進來就輸了！' : `派出 ${units(pick.inf, pick.cav)}，這裡留下 ${leftAfter} 個單位。`}<b>點地圖上發亮的點位</b>，或按下面的目的地：</div>
+        <div class="row qpick">${r.inf && r.cav ? '<button class="btn" data-q="all">全部派出</button>' : `<button class="btn" data-q="all">全部派出（${units(r.inf, r.cav)}）</button>`}${r.inf && r.cav ? '<button class="btn" data-q="inf">只派步卒</button><button class="btn" data-q="cav">只派騎兵</button>' : ''}</div>
+        ${pick.inf + pick.cav <= 0 ? '<div class="hint">先選要派幾個（用 ＋ －，或上面的快捷鈕），再選目的地。不派的就留在原地駐守；同一個點位的部隊可以分好幾次派往不同地方。</div>' : `<div class="hint ${sel === R.CAMP[me] && leftAfter <= 0 ? 'bad' : ''}">${sel === R.CAMP[me] && leftAfter <= 0 ? '本陣會沒有人守——敵軍一進來就輸了！' : `派出 ${units(pick.inf, pick.cav)}，這裡留下 ${leftAfter} 個單位。`}<b>點地圖上發亮的點位</b>，或按下面的目的地：</div>
           ${tg.map(n => { const d = destNote(n); return `<button class="dest ${d.warn ? 'warn' : ''}" data-go="${n}">→ ${label(n)}${R.ADJ[sel].includes(n) ? '' : '（騎兵走兩格）'}${d.t ? `<small>${esc(d.t)}</small>` : ''}</button>`; }).join('')}`}` : '<div class="sub">地圖上半透明的棋子，就是他們這一回合要去的地方。想改的話，按下面的「取消」，部隊會回到這裡，再重新下令。</div>'}
-        ${mine.length ? `<ul class="olist">${mine.map(([o, i]) => `<li><span>→ ${o.path.map(label).join(' → ')}：${units(o.inf, o.cav)}</span><button data-del="${i}">取消</button></li>`).join('')}</ul>` : ''}
+        ${mine.length ? `<ul class="olist">${mine.map(([o, i]) => `<li><span>${ordHtml(o, label, me)}</span><button data-del="${i}">取消</button></li>`).join('')}</ul>` : ''}
         <button class="btn" data-a="unsel" style="margin-top:10px;width:100%">好了，看別的地方</button></div>`;
     } else {
       const chips = [['report', v.lastTurn ? '戰報' : '怎麼玩'], ['orders', `命令（${orders.length}）`], ['rules', '規則']];
       tabsEl.innerHTML = chips.map(([k, t]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('');
       if (tab === 'rules') h = `<div class="card">${rulesHtml(c)}</div>`;
-      else if (tab === 'orders') h = `${alert}<div class="card${lock ? ' locked' : ''}"><h2>第 ${v.turn} 回合的命令</h2>${orders.length ? `<ul class="olist">${orders.map((o, i) => `<li><span>${label(o.from)} → ${o.path.map(label).join(' → ')}：${units(o.inf, o.cav)}</span><button data-del="${i}">取消</button></li>`).join('')}</ul>` : '<div class="sub">還沒有命令：所有部隊原地駐守。</div>'}<div class="hint" style="margin-top:8px">點地圖上自己的部隊（色牌）來下令。沒下令的部隊留在原地；留滿一回合就築好壘。</div></div>`;
+      else if (tab === 'orders') h = `${alert}<div class="card${lock ? ' locked' : ''}"><h2>第 ${v.turn} 回合的命令</h2>${orders.length ? `<ul class="olist">${orders.map((o, i) => `<li><span>${ordHtml(o, label, me)}</span><button data-del="${i}">取消</button></li>`).join('')}</ul>` : '<div class="sub">還沒有命令：所有部隊原地駐守。</div>'}<div class="hint" style="margin-top:8px">點地圖上自己的部隊來下令。沒下令的部隊留在原地駐守。<b>只有站在糧道上的部隊</b>，停留滿一回合才會完成防禦工事（防守戰力加倍）；其他地方不會。</div></div>`;
       else if (v.lastTurn) h = `${alert}<div class="card"><h2>第 ${v.lastTurn} 回合戰報</h2>${repList(noMoves(v.report))}<div class="row" style="margin-top:8px"><button class="btn" data-a="replay">在地圖上重播</button></div><div class="hint" style="margin-top:10px">接著下第 ${v.turn} 回合的命令：<b>點地圖上自己的部隊</b>。</div></div>
         ${v.history.length > 1 ? `<details><summary>先前各回合戰報</summary>${[...v.history].reverse().slice(1).map(x => `<div><b>第 ${x.turn} 回合</b>${repList(x.lines)}</div>`).join('')}</details>` : ''}`;
       else h = `<div class="card"><h2>你是${SN[me]}：三句話看懂</h2><ul class="rep">
         <li><b>${me === 'red' ? '左邊（西）是我方，右邊（東）是敵方。' : '右邊（東）是我方，左邊（西）是敵方。'}</b>部隊都在本陣裡。糧車每一回合從${me === 'red' ? '南邊' : '東北邊'}的糧倉，沿著那條黃色大路（糧道）運進本陣。<b>敵方的糧道在哪裡，地圖上沒有標</b>：派兵走到它旁邊那一格，看到糧車經過，那條路才會標出來。</li>
         <li><b>敵軍站上你的糧道，你就斷糧。</b>存糧只夠 ${c.stock} 回合；吃完全軍戰力減半，再 ${c.starve} 回合就潰散。反過來，你也可以派兵走北路或南路繞過去，站上敵人的糧道。</li>
-        <li><b>點自己的部隊，選要派幾個，再點要去的地方。</b>步卒一回合走一格，騎兵走兩格。走進<b>看得到敵軍</b>的點位就開打，人多的贏（騎兵半路才撞見的敵軍不會打，先停下；但雙方同時趕到同一個空點位會當場開打）；守在壘裡的戰力加倍，站在河谷低處的減半。</li></ul>
+        <li><b>點自己的部隊，選要派幾個，再點要去的地方。</b>步卒一回合走一格，騎兵走兩格。走進<b>看得到敵軍</b>的點位就開打，人多的贏（騎兵半路才撞見的敵軍不會打，先停下；但雙方同時趕到同一個空點位會當場開打）；有防禦工事的守軍戰力加倍（本陣三倍），站在河谷低處的減半。</li></ul>
         <div class="hint">灰影加問號＝看不到的地方。下好命令按最下面「送出」。</div></div>`;
     }
     pane.innerHTML = h;
     bar.style.display = 'flex';
     bar.innerHTML = lock ? `<button class="sent" data-a="unsend">✓ 第 ${v.turn} 回合命令已送出${SOLO ? '' : '，等老師結算'}（按這裡收回重下）</button>` : `<button data-a="send">送出第 ${v.turn} 回合命令（${orders.length ? orders.length + ' 道' : '全軍原地駐守'}）</button>`;
   }
-  const select = n => { sel = n; const r = remain(n); pick = n === R.CAMP[me] ? { inf: 0, cav: 0 } : { inf: r.inf, cav: r.cav }; };
+  const select = n => { sel = n; pick = { inf: 0, cav: 0 }; };
   const go = n => { if (!sel || !reach().includes(n)) return false; orders.push({ from: sel, path: pathTo(n), inf: pick.inf, cav: pick.cav }); toast(`已下令：${units(pick.inf, pick.cav)} → ${label(n)}`); const r = remain(sel); if (r.inf + r.cav > 0) pick = { inf: 0, cav: 0 }; else sel = null; tab = 'orders'; return true; };
   tabsEl.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b || playing) return; tab = b.dataset.tab; render(); pane.scrollTop = 0; });
   mapbox.addEventListener('click', e => {
     const hsp = e.target.closest('.hot'); if (!hsp || !v || playing || sent()) return; const n = hsp.dataset.node;
     if (sel && n !== sel && go(n)) { render(); return; }
-    if (v.mine[n]) { if (sel === n) sel = null; else select(n); } else { sel = null; if (v.enemy[n]) toast(`敵軍 ${units(v.enemy[n].inf, v.enemy[n].cav)}${v.enemy[n].dug ? '（有壘）' : ''}`, '#52606d'); else { const inc = orders.filter(o => o.path[o.path.length - 1] === n); if (inc.length) { tab = 'orders'; toast(`${label(n)}：你已經下令 ${inc.map(o => units(o.inf, o.cav) + '（從' + label(o.from) + '）').join('、')} 到這裡。要改請在下面按「取消」`, '#52606d'); } else toast(v.see.includes(n) ? `${label(n)}：這裡沒有我方部隊。先點自己的棋子，再點要去的地方` : `${label(n)}：看不到`, '#52606d'); } }
+    if (v.mine[n]) { if (sel === n) sel = null; else select(n); } else { sel = null; if (v.enemy[n]) toast(`敵軍 ${units(v.enemy[n].inf, v.enemy[n].cav)}${v.enemy[n].dug ? '（有防禦工事）' : ''}`, '#52606d'); else { const inc = orders.filter(o => o.path[o.path.length - 1] === n); if (inc.length) { tab = 'orders'; toast(`${label(n)}：你已經下令 ${inc.map(o => units(o.inf, o.cav) + '（從' + label(o.from) + '）').join('、')} 到這裡。要改請在下面按「取消」`, '#52606d'); } else toast(v.see.includes(n) ? `${label(n)}：這裡沒有我方部隊。先點自己的棋子，再點要去的地方` : `${label(n)}：看不到`, '#52606d'); } }
     render(); pane.scrollTop = 0;
   });
   pane.addEventListener('click', e => {
@@ -451,6 +453,7 @@ if (role === 'red' || role === 'blue') {
     if (sent()) return;
     if (t.dataset.a === 'unsel') sel = null;
     else if (t.dataset.p) { const r = remain(sel); pick[t.dataset.p] = Math.max(0, Math.min(r[t.dataset.p], pick[t.dataset.p] + Number(t.dataset.d))); }
+    else if (t.dataset.q) { const r = remain(sel), q = t.dataset.q; pick = { inf: q === 'cav' ? 0 : r.inf, cav: q === 'inf' ? 0 : r.cav }; }
     else if (t.dataset.go) go(t.dataset.go);
     else if (t.dataset.del != null) orders.splice(Number(t.dataset.del), 1);
     else return;
