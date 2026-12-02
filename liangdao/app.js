@@ -1,7 +1,7 @@
 // 無名之戰（二）．糧道 —— 棋盤版：部隊在地圖上移動，站上敵人的糧道就是斷糧
-import * as R from './rules.js?v=16';
-import { boardSvg, playEvents } from './map.js?v=20';
-import * as B from './bots.js?v=16';
+import * as R from './rules.js?v=17';
+import { boardSvg, playEvents } from './map.js?v=22';
+import * as B from './bots.js?v=17';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -174,7 +174,7 @@ const V3 = (() => {
   const flush = () => { if (!on || !ready || hold || !last) return; const j = JSON.stringify(last); if (j === sent) return; sent = j; post({ t: 'state', st: last }); };
   const sync = () => {
     btn.textContent = on ? '切到平面' : '切到立體'; document.body.classList.toggle('v3on', on); box.hidden = !on || !shown;
-    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=32'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
+    if (on && !fr && box.offsetWidth > 0) { ready = false; sent = ''; fr = document.createElement('iframe'); fr.title = '立體戰場地圖'; fr.src = 'scene.html?game=1&v=33'; box.appendChild(fr); clearTimeout(tmr); tmr = setTimeout(() => { if (!ready) fail(); }, 25000); }
   };
   const fail = () => { if (!on) return; on = false; clearTimeout(tmr); clearTimeout(dog); if (fr) { fr.remove(); fr = null; } sync(); toast('立體地圖沒有載入成功，已改用平面地圖', '#52606d'); const f = onPlayed; onPlayed = null; f && f(false); };
   btn.onclick = () => { if (onPlayed) return toast('演出中，等這一回合播完再切換', '#52606d'); on = !on; try { localStorage.setItem('ld:view', on ? '3d' : '2d'); } catch (e) { } sent = ''; sync(); flush(); };
@@ -462,7 +462,10 @@ if (role === 'red' || role === 'blue') {
   bar.addEventListener('click', async e => {
     const b = e.target.closest('button[data-a]'); if (!b || busy || !v) return; busy = true;
     try {
-      if (b.dataset.a === 'send') { sel = null; toast(`第 ${v.turn} 回合命令已送出`); await net.set(`orders/${me}`, { gid: v.gid, turn: v.turn, o: orders, at: Date.now() }); }
+      if (b.dataset.a === 'send') {
+        const cp = R.CAMP[me], r = remain(cp), comingHome = orders.some(o => o.path[o.path.length - 1] === cp);
+        if (r.inf + r.cav <= 0 && !comingHome && !confirm('注意：送出後我方本陣將無人防守。\n敵軍只要進入本陣，我方立即戰敗。\n\n確定要送出這些命令嗎？')) { toast('已取消送出，可以調整命令', 'var(--warn)'); return; }
+        sel = null; toast(`第 ${v.turn} 回合命令已送出`); await net.set(`orders/${me}`, { gid: v.gid, turn: v.turn, o: orders, at: Date.now() }); }
       else { await net.set(`orders/${me}`, null); toast('已收回，可以重新下令', 'var(--warn)'); }
     } finally { busy = false; }
   });

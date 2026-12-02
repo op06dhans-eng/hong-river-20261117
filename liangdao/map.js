@@ -1,12 +1,12 @@
 // 棋盤地圖：左西右東、上北下南，雙方看到的方向相同。部隊是棋子，站在點位上。
-import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=16';
+import { NODES, EDGES, ROAD, CAMP, BOARD, ONROAD, other } from './rules.js?v=17';
 const C = { red: '#b3261e', blue: '#1f4e9c' };
 const W = BOARD.w, H = BOARD.h, DEPOT = BOARD.depot;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const pos = n => { const p = NODES[n]; return [p.x, p.y]; };
 const CUTPOS = { rR2: [0, 34], rR1: [0, 34], bR2: [72, -2], bR1: [0, 34] }, SUPPOS = { rR2: [0, 34], rR1: [0, -32], bR2: [0, -32], bR1: [0, 34] }, SUPCAMP = { red: [0, -48], blue: [0, 72] };   // 「糧車進本陣」的牌子放在本陣上方，不壓到本陣的名字
 // 棋子旁的小標籤（築壘中／被孤立）放哪裡：地名在上方的點位放下面，其餘放上面；糧道附近另外錯開
-const TAGPOS = n => ({ rR2: [46, -20], rR1: [48, -18], bR2: [-46, -18], bR1: [46, -6] }[n] || (NODES[n].lab[1] < 0 ? [0, 27] : [0, -25]));   // 「糧道被截」標籤與糧車演出字幕的位置
+const TAGPOS = n => ({ rR2: [46, -20], rR1: [-52, 4], bR2: [-46, -18], bR1: [46, -6] }[n] || (NODES[n].lab[1] < 0 ? [0, 27] : [0, -25]));   // 「糧道被截」標籤與糧車演出字幕的位置
 const man = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><line x1="4" y1="-12" x2="4" y2="6" stroke="${c}" stroke-width="1.2"/><circle cx="0" cy="-7" r="3" fill="${c}"/><path d="M-3.6 6 L-2.6 -3.6 L2.6 -3.6 L3.6 6 Z" fill="${c}"/></g>`;
 const horse = (x, y, c, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M-4.2 3 L-4.8 8 M-1.6 3.6 L-1.6 8 M2 3.6 L2 8 M4.6 3 L5.2 8" stroke="${c}" stroke-width="1.5"/><ellipse cx="0" cy="1" rx="6.8" ry="3.5" fill="${c}"/><path d="M4.6 -0.6 L8.8 -6.2 L11 -4.4 L7.6 0.8 Z" fill="${c}"/><circle cx="-0.6" cy="-6.6" r="2.6" fill="${c}"/><path d="M-2.6 -4 L1.4 -4 L1.9 0 L-3 0 Z" fill="${c}"/></g>`;
 const cartG = (x, y, k = 1) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M-6.5 -5 Q-3.2 -11 0 -5 Q3.2 -11 6.5 -5 Z" fill="#f3d98c" stroke="#6b4a12" stroke-width=".8"/><rect x="-8.5" y="-5" width="17" height="7.5" rx="1.5" fill="#d9a441" stroke="#6b4a12" stroke-width="1"/><circle cx="-4.6" cy="4" r="2.7" fill="#6b4a12"/><circle cx="4.6" cy="4" r="2.7" fill="#6b4a12"/></g>`;
