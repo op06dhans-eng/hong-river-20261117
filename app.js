@@ -625,7 +625,8 @@ if (role === 'ref') {
   try { autoRes = localStorage.getItem('hong-auto') === '1'; } catch (e) { }
   $('#hide').onclick = () => { const b = $('#refbox'), off = b.style.display === 'none'; b.style.display = off ? '' : 'none'; $('#hide').textContent = off ? '收合面板' : '顯示面板'; resize(); };
 
-  const base = location.href.split('?')[0];
+  // 直接打開 HTML 檔（file://）時，手機掃不到老師電腦裡的檔案：條碼一律指向網路版
+  const base = /^https?:$/.test(location.protocol) ? location.href.split('?')[0] : 'https://op06dhans-eng.github.io/hong-river-20261117/';
   const link = r => `${base}?role=${r}&room=${room}${LQ}`;
   const qr = txt => { const q = qrcode(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 3, margin: 1 }); };
 
