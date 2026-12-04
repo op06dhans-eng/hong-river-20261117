@@ -146,5 +146,25 @@ for (let n = 0; n < 30000; n++) {
   stats[g.result.slice(0, 6)] = (stats[g.result.slice(0, 6)] || 0) + 1;
 }
 console.log(stats);
+
+console.log('== 電腦對手（bots.js）：各打法互打，命令都要合法、每局都要在回合上限內結束');
+const B = await import('./bots.js');
+const botStats = {};
+for (const rn of Object.keys(B.RED_PLANS)) for (const bn of Object.keys(B.BLUE_PLANS)) for (let i = 0; i < 40; i++) {
+  let g = R.newGame(); const rb = B.makeBot('red', B.RED_PLANS[rn]), bb = B.makeBot('blue', B.BLUE_PLANS[bn]), mr = {}, mb = {};
+  while (g.status === 'playing') {
+    const ro = rb(R.viewFor(g, 'red'), mr), bo = bb(R.viewFor(g, 'blue'), mb);
+    for (const [id, list] of Object.entries({ ...ro, ...bo })) {
+      const a = g.armies.find(x => x.id === id);
+      ok(a, `電腦對不存在的部隊下令 ${id}`); if (!a) continue;
+      ok(list.every(o => o.type === 'regroup' ? a.state === 'disordered' : R.legalOrders(g, a).some(l => l.type === o.type && l.to === o.to)), `電腦下了不合法的命令 ${JSON.stringify(list)} @${a.node}`);
+      ok(list.reduce((s, o) => s + (o.count || 0), 0) <= a.units, '電腦派出的兵比部隊多');
+    }
+    g = R.resolveTurn(g, { ...ro, ...bo });
+    ok(g.turn <= g.cfg.maxTurns, '超過回合上限');
+  }
+  botStats[g.status] = (botStats[g.status] || 0) + 1;
+}
+console.log(botStats);
 console.log(fails ? `✗ 有 ${fails} 項不符` : '✓ 全部通過');
 process.exit(fails ? 1 : 0);

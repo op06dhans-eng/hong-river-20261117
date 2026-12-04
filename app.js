@@ -1,9 +1,12 @@
 import * as R from './rules.js?v=15';
+import * as B from './bots.js?v=1';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
-const role = params.get('role');            // red | blue | ref | screen
-let room = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+// 網址 ?solo=red 或 ?solo=blue：一個人對電腦，不連網路資料庫，裁判由這一頁自己擔任
+const SOLO = ['red', 'blue'].includes(params.get('solo')) ? params.get('solo') : '';
+const role = SOLO || params.get('role');            // red | blue | ref | screen
+let room = SOLO ? 'SOLO' : (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const SIDE_NAME = { red: '紅軍', blue: '藍軍', ref: '裁判', screen: '投影' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const parse = v => (v == null ? null : typeof v === 'string' ? JSON.parse(v) : v);
@@ -18,10 +21,19 @@ function setNet(st, msg) {
   let d = document.getElementById('net');
   if (!d) { d = document.createElement('div'); d.id = 'net'; document.body.appendChild(d); }
   d.className = st;
-  d.textContent = st === 'ok' ? '● 已連線' : st === 'off' ? '● 連線中斷，正在重連…' : '● 連線錯誤：' + (msg || '');
-  clearTimeout(setNet._t); if (st === 'ok') setNet._t = setTimeout(() => d.classList.add('fade'), 2500);
+  d.textContent = st === 'solo' ? '● 對電腦（不需網路）' : st === 'ok' ? '● 已連線' : st === 'off' ? '● 連線中斷，正在重連…' : '● 連線錯誤：' + (msg || '');
+  clearTimeout(setNet._t); if (st === 'ok' || st === 'solo') setNet._t = setTimeout(() => d.classList.add('fade'), 2500);
 }
 async function makeBackend() {
+  if (SOLO) {   // 對電腦：資料只放在這一頁的記憶體裡
+    setNet('solo');
+    const data = {}, subs = {};
+    return {
+      mode: 'solo',
+      set: (p, v) => { data[p] = v ?? null; (subs[p] || []).slice().forEach(cb => cb(data[p])); return Promise.resolve(); },
+      on: (p, cb) => { (subs[p] ||= []).push(cb); cb(data[p] ?? null); },
+    };
+  }
   const cfg = LOCAL ? null : window.FIREBASE_CONFIG;
   if (cfg) try {
     const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
@@ -64,7 +76,12 @@ if (!['red', 'blue', 'ref', 'screen'].includes(role) || (!room && role !== 'ref'
   document.body.insertAdjacentHTML('beforeend', `
   <div id="home"><div class="card">
     <h1>無名之戰</h1><div class="muted">雙盲推演．紅軍渡河，藍軍守國</div>
-    <p style="margin-top:16px">同學請掃描老師畫面上的 QR 碼。或輸入房號：</p>
+    <p style="margin:16px 0 6px"><b>先自己試一局（對電腦）：</b></p>
+    <div class="row"><a class="btn" href="?solo=red" style="flex:1;text-align:center;text-decoration:none;background:var(--red);color:#fff;border-color:var(--red)">我當紅軍</a>
+    <a class="btn" href="?solo=blue" style="flex:1;text-align:center;text-decoration:none;background:var(--blue);color:#fff;border-color:var(--blue)">我當藍軍</a></div>
+    <div class="muted" style="font-size:13px;margin-top:6px">電腦每局隨機換一種打法，而且只看得到它那一方看得見的部隊，和真人一樣。</div>
+    <div class="hline"></div>
+    <p><b>課堂對戰：</b>同學請掃描老師畫面上的 QR 碼。或輸入房號：</p>
     <input id="hroom" placeholder="房號（四碼）" maxlength="8" autocapitalize="characters">
     <div class="row"><button class="btn" id="hr" style="flex:1;background:var(--red);color:#fff;border-color:var(--red)">加入紅軍</button>
     <button class="btn" id="hb" style="flex:1;background:var(--blue);color:#fff;border-color:var(--blue)">加入藍軍</button></div>
@@ -280,7 +297,7 @@ document.getElementById('loading')?.remove();
 // ====================== 共用介面 ======================
 function topBar(extra = '') {
   $('#top').innerHTML = `<span class="side ${role === 'red' || role === 'blue' ? role : 'ref'}">${SIDE_NAME[role]}</span>
-    <span class="room">房號 <b>${esc(room)}</b></span><span class="grow"></span>${extra}
+    <span class="room">${SOLO ? '<b>對電腦</b>' : `房號 <b>${esc(room)}</b>`}</span><span class="grow"></span>${extra}
     <button id="sty">換畫風</button><button id="cam">全圖</button>`;
   $('#cam').onclick = () => resetCamera();
   $('#sty').onclick = () => { const k = document.body.dataset.style === 'B' ? 'D' : 'B'; SCN.applyStyle(k); try { localStorage.setItem('hong-style', k); } catch (e) { } };
@@ -338,7 +355,7 @@ function helpHtml(side, c) {
     <p>• 下令：點部隊，面板會列出它能去的每個地方和「留在原地」，用＋－決定每個地方派幾個單位；派往兩處以上就是分兵。</p>
     <p>• 地圖像棋盤：虛線連著的兩個點位都相鄰，一回合走一格，可以互相支援。</p>
     <p>• 只看得到相距 ${c.sightRange} 格以內的敵軍；看不到不代表沒有。面板上的「戰場態勢」會提醒敵我的強弱。</p>
-    <p>• 送出命令後，要等老師結算，雙方才會<b>同時</b>行動。</p>
+    <p>• ${SOLO ? '送出命令後，電腦同時下令並立刻結算，雙方<b>同時</b>行動。電腦也只看得到它那一方看得見的部隊。' : '送出命令後，要等老師結算，雙方才會<b>同時</b>行動。'}</p>
     <p>• 看地圖：手機一指拖動轉視角，兩指捏合縮放、兩指拖動平移、兩指扭轉旋轉；電腦左鍵轉視角、右鍵平移、滾輪縮放。按「我軍」「全圖」回到預設視角。</p>`;
   if (side === 'red') return `<h2>你是紅軍</h2>
     <p>你率紅軍 ${c.redUnits} 個單位自南方來，必須渡過南河。<b>任何一支部隊攻入藍軍本陣就獲勝。</b></p>${common}
@@ -364,10 +381,12 @@ if (!be) {
 }
 if (be.mode === 'local') document.body.insertAdjacentHTML('beforeend', '<div id="banner">單機模式：只和同一個瀏覽器的視窗互通</div>');
 
+let soloNew = () => { };
 // ====================== 學生（紅／藍） ======================
 if (role === 'red' || role === 'blue') {
   const side = role;
-  topBar('<button id="logb">戰報</button><button id="helpb">規則</button><button id="mineb">我軍</button>');
+  topBar(`${SOLO ? '<button id="newb">重來</button>' : ''}<button id="logb">戰報</button><button id="helpb">規則</button><button id="mineb">我軍</button>`);
+  if (SOLO) $('#newb').onclick = () => confirmBox('重新開一局？電腦會隨機換一種打法。', () => soloNew());
   $('#ui').innerHTML = '<div id="panel"><div class="muted">連線中…</div></div>';
   dockWatch.observe($('#panel'));
   // draft[部隊] = [{ n, type, to }]：這支部隊分成幾隊、每隊幾個單位、各自的命令；沒有紀錄＝整支固守
@@ -430,7 +449,7 @@ if (role === 'red' || role === 'blue') {
       if (!helped && v.status !== 'playing') modal(`<h2>${esc(v.result)}</h2>${logHtml(v.log.slice(-1))}${REVEAL}`);
     } else if (rewound) {
       document.querySelectorAll('.modal').forEach(m => m.remove());
-      toast('老師已重新開局或回到上一回合'); focusMine();
+      toast(SOLO ? '新的一局開始了' : '老師已重新開局或回到上一回合'); focusMine();
     } else if (advanced) {
       const rep = v.log.filter(l => l.turn === prev.turn), lines = rep.flatMap(l => l.lines);
       const sit = v.status === 'playing' ? R.situation(v, side).filter(x => x.kind !== 'info' || /已成列/.test(x.t)) : [];
@@ -512,8 +531,12 @@ if (role === 'red' || role === 'blue') {
     if (view.prestige != null) h += `<div class="prest">${prestigeBar(view.prestige, c.prestige)}</div>`;
     if (!playing) {
       h = h.replace(tog, ''); $('#panel').classList.remove('mini');
-      h += `<p class="result"><b>${esc(view.result)}</b></p><button class="btn main" id="again">看結果與揭曉</button>`;
+      h += `<p class="result"><b>${esc(view.result)}</b></p>`;
+      if (SOLO && view.botName) h += `<p class="muted" style="margin:4px 0">電腦這一局的打法：<b>${esc(view.botName)}</b></p>`;
+      h += `<button class="btn main" id="again">看結果與揭曉</button>`;
+      if (SOLO) h += `<button class="btn" id="again2" style="width:100%;margin-top:8px">再來一局</button>`;
       $('#panel').innerHTML = h; resize();
+      if (SOLO) $('#again2').onclick = () => soloNew();
       $('#again').onclick = () => modal(`<h2>${esc(view.result)}</h2>${logHtml(view.log.slice(-1))}${REVEAL}`);
       return;
     }
@@ -551,7 +574,7 @@ if (role === 'red' || role === 'blue') {
       h += '</div><div class="muted hint">按＋把兵力從「留在原地」撥過去；撥到兩處以上就是分兵。也可以直接點地圖上的綠圈。</div>';
     } else if (view.mine.length) h += '<div class="muted hint">點部隊（上面的卡片，或地圖上的黃圈）下令。白圈是你能走的點位，綠圈是這支部隊現在能去的地方。</div>';
     h += `<button class="btn main ${sub && !changed ? 'sent' : ''}" id="send">${!sub ? '送出本回合命令' : changed ? '命令有修改：重新送出' : '✓ 已送出（可修改後再送）'}</button>`;
-    if (sub && !changed) h += '<div class="waitnote">命令已送達。<b>老師結算後，雙方部隊才會同時行動</b>，在那之前部隊會留在原地。</div>';
+    if (sub && !changed) h += SOLO ? '<div class="waitnote">電腦正在下令…</div>' : '<div class="waitnote">命令已送達。<b>老師結算後，雙方部隊才會同時行動</b>，在那之前部隊會留在原地。</div>';
     $('#panel').innerHTML = h;
     resize(); bindPanel();
   }
@@ -571,6 +594,26 @@ if (role === 'red' || role === 'blue') {
   }
   // 已送出的命令換成同一種寫法，才能和目前的草稿比較
   function fromThenTo(orders) { const keep = draft; draft = fromOrders(orders); const out = toOrders(); draft = keep; return out; }
+}
+
+// ====================== 一個人對電腦：這一頁自己當裁判 ======================
+if (SOLO) {
+  const me = SOLO, foe = me === 'red' ? 'blue' : 'red';
+  let g = null, bot = null, busy = false, gen = 0;
+  const publish = () => { const v = R.viewFor(g, me); if (g.status !== 'playing') v.botName = bot.name; return be.set(`view/${me}`, JSON.stringify(v)); };
+  soloNew = async () => { gen++; busy = false; g = R.newGame(); bot = B.newBot(foe); await publish(); await be.set(`orders/${me}`, null); };
+  be.on(`orders/${me}`, v => {
+    const o = parse(v);
+    if (!o || !g || busy || o.turn !== g.turn || g.status !== 'playing') return;
+    busy = true; const my = gen;
+    setTimeout(async () => {   // 稍等一下再結算，像是電腦在想
+      if (my !== gen) return;
+      g = R.resolveTurn(g, { ...(o.orders || {}), ...bot.order(g) });
+      busy = false;
+      await publish(); await be.set(`orders/${me}`, null);
+    }, 700);
+  });
+  soloNew();
 }
 
 // ====================== 裁判 ======================
